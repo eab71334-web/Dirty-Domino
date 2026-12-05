@@ -5,8 +5,9 @@ const Tile := preload("res://scripts/tile.gd")
 const Cafe := preload("res://scripts/cafe.gd")
 const FONT := preload("res://fonts/DejaVuSans-Bold.ttf")
 const NAMES := ["إنت", "سالم", "الحاج", "مفتاح"]
-const ROW_LIMIT := 0.50
+const ROW_LIMIT := 0.42
 const ROW_STEP := 0.11
+const TABLE_SCALE := 1.25   # played tiles are drawn bigger for phone screens
 
 var rules := Rules.new()
 var cam: Camera3D
@@ -28,11 +29,12 @@ var clack: AudioStreamPlayer
 func _ready() -> void:
 	add_child(Cafe.new())
 	cam = Camera3D.new()
-	cam.position = Vector3(0, 1.38, 0.98)
-	cam.fov = 58
+	cam.position = Vector3(0, 1.43, 1.02)
+	cam.fov = 60
 	add_child(cam)
 	_aim()
 	table_root = Node3D.new()
+	table_root.scale = Vector3(TABLE_SCALE, 1, TABLE_SCALE)
 	add_child(table_root)
 	hand_root = Node3D.new()
 	add_child(hand_root)
@@ -43,7 +45,7 @@ func _ready() -> void:
 	new_game()
 
 func _aim() -> void:
-	cam.rotation = Vector3(-0.58 + look.y, look.x, 0)
+	cam.rotation = Vector3(-0.52 + look.y, look.x, 0)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -117,7 +119,7 @@ func _show_hand() -> void:
 		var raise := 0.025 if t == selected else 0.0
 		if rules.turn == 0 and not rules.over and not rules.sides_for(t).is_empty():
 			raise += 0.012
-		n.position = Vector3(x, 0.815 + raise, 0.56)
+		n.position = Vector3(x, 0.83 + raise, 0.56)
 		# stand upright (long axis vertical), face tilted to the camera
 		n.basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, -PI / 2)
 		hand_nodes[t] = n

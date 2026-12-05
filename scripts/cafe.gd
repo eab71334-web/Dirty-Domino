@@ -15,7 +15,7 @@ func _ready() -> void:
 	we.environment = env
 	add_child(we)
 
-	var wood := _wood(Color(0.12, 0.055, 0.025), Color(0.36, 0.19, 0.08), 0.35)
+	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
 	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
 	var felt := _plain(Color(0.045, 0.19, 0.12), 0.95)
 	var floor_mat := _wood(Color(0.06, 0.045, 0.035), Color(0.15, 0.11, 0.08), 0.8)
@@ -80,14 +80,14 @@ func _ready() -> void:
 	spot.spot_range = 3.0
 	spot.spot_angle = 62
 	spot.light_color = Color(1.0, 0.82, 0.58)
-	spot.light_energy = 3.2
+	spot.light_energy = 1.5
 	spot.shadow_enabled = true
 	add_child(spot)
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, 1.7, 0.2)
 	fill.omni_range = 3.5
 	fill.light_color = Color(1.0, 0.7, 0.45)
-	fill.light_energy = 0.7
+	fill.light_energy = 0.35
 	add_child(fill)
 
 func _person(pos: Vector3, yaw: float, shirt: Color) -> void:
@@ -105,15 +105,19 @@ func _person(pos: Vector3, yaw: float, shirt: Color) -> void:
 	head.radius = 0.11
 	head.height = 0.25
 	_mesh(head, skin, Vector3(0, 1.24, 0.02), root)
-	var hand := SphereMesh.new()
-	hand.radius = 0.04
-	hand.height = 0.06
+	var palm := BoxMesh.new()
+	palm.size = Vector3(0.065, 0.022, 0.07)
+	var finger := CapsuleMesh.new()
+	finger.radius = 0.0085
+	finger.height = 0.065
 	var arm := CapsuleMesh.new()
 	arm.radius = 0.045
 	arm.height = 0.34
 	for s in [-1, 1]:
 		_mesh(arm, cloth, Vector3(s * 0.19, 0.82, 0.18), root).rotation.x = 1.25
-		_mesh(hand, skin, Vector3(s * 0.19, 0.78, 0.35), root)
+		_mesh(palm, skin, Vector3(s * 0.19, 0.787, 0.35), root)
+		for f in 4:
+			_mesh(finger, skin, Vector3(s * 0.19 - 0.025 + f * 0.0167, 0.785, 0.405), root).rotation.x = PI / 2
 	var chair := BoxMesh.new()
 	chair.size = Vector3(0.46, 1.0, 0.05)
 	_mesh(chair, _plain(Color(0.09, 0.045, 0.02), 0.6), Vector3(0, 0.6, -0.24), root)

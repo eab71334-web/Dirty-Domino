@@ -25,7 +25,7 @@ static func _mat(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial
 
 func setup(a: int, b: int) -> void:
 	if _ivory == null:
-		_ivory = _mat(Color(0.93, 0.89, 0.78), 0.25)
+		_ivory = _mat(Color(0.82, 0.78, 0.68), 0.35)
 		_ink = _mat(Color(0.05, 0.04, 0.04), 0.35)
 		_brass = _mat(Color(0.72, 0.55, 0.22), 0.3, 0.9)
 	var body := BoxMesh.new()
