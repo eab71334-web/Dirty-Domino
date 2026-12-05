@@ -1,0 +1,46 @@
+name: Windows PC
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+      - name: Write export preset
+        run: |
+          cat > export_presets.cfg <<'EOT'
+          [preset.0]
+
+          name="Windows Desktop"
+          platform="Windows Desktop"
+          runnable=true
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter="tests/*"
+          export_path="build/windows/DirtyDomino.exe"
+
+          [preset.0.options]
+
+          binary_format/embed_pck=true
+          binary_format/architecture="x86_64"
+          EOT
+      - name: Export
+        run: |
+          mkdir -p build/windows
+          godot --headless --import || true
+          godot --headless --export-release "Windows Desktop" build/windows/DirtyDomino.exe
+          test -f build/windows/DirtyDomino.exe
+          cd build/windows && zip -r ../../DirtyDomino-Windows.zip .
+      - name: Publish to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest-windows >/dev/null 2>&1 || gh release create latest-windows --title "latest-windows" --notes "Newest build" --prerelease
+          gh release upload latest-windows DirtyDomino-Windows.zip --clobber

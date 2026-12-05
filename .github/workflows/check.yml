@@ -1,0 +1,20 @@
+name: Check
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+      - name: Import and test
+        run: |
+          godot --headless --import || true
+          timeout 180 godot --headless res://tests/test.tscn 2>&1 | tee test.log
+          grep -q "RESULT fails=0" test.log
+          ! grep -E "SCRIPT ERROR|Parse Error" test.log
