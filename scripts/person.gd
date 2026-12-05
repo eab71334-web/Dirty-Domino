@@ -198,7 +198,7 @@ func _dress() -> void:
 			m.albedo_texture = SKIN_C if is_skin else CLOTH_C
 			m.normal_enabled = true
 			m.normal_texture = SKIN_N if is_skin else CLOTH_N
-			m.normal_scale = 0.5 if is_skin else 0.9
+			m.normal_scale = 0.12 if is_skin else 0.3
 			m.roughness = 0.58 if is_skin else 0.95
-			m.uv1_scale = Vector3.ONE * (5.0 if is_skin else 12.0)
+			m.uv1_scale = Vector3.ONE * (3.0 if is_skin else 7.0)
 			mi.set_surface_override_material(i, m)
