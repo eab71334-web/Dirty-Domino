@@ -1,0 +1,14 @@
+extends Node
+func _ready() -> void:
+	var main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	# auto-play the human seat so the table has tiles
+	for i in 60:
+		await get_tree().create_timer(0.25).timeout
+		var r = main.rules
+		if r.turn == 0 and not r.over and r.can_play(0) and r.chain.size() < 14:
+			var m = r.ai_choice()
+			main._human_play(m[0], m[1])
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://shot.png")
+	get_tree().quit()

@@ -1,0 +1,31 @@
+name: Preview screenshot
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview-run]
+permissions:
+  contents: write
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+      - name: Render
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri
+          godot --headless --import || true
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 res://tests/shot.tscn
+          test -f shot.png
+      - name: Push screenshot to preview-shot branch
+        run: |
+          cp shot.png /tmp/shot.png
+          git checkout --orphan preview-shot
+          git rm -rfq .
+          cp /tmp/shot.png shot.png
+          git add shot.png
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "preview"
+          git push -f origin preview-shot
