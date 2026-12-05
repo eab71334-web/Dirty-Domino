@@ -2,6 +2,8 @@ extends Node3D
 ## Old night cafe built in code: table, hanging lamp, tea, three placeholder players.
 
 const TABLE_Y := 0.75
+const TABLE := preload("res://assets/table/domino_table.glb")
+const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 
 func _ready() -> void:
 	var env := Environment.new()
@@ -17,7 +19,6 @@ func _ready() -> void:
 
 	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
 	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
-	var felt := _plain(Color(0.045, 0.19, 0.12), 0.95)
 	var floor_mat := _wood(Color(0.06, 0.045, 0.035), Color(0.15, 0.11, 0.08), 0.8)
 	var wall := _wood(Color(0.12, 0.17, 0.15), Color(0.22, 0.27, 0.23), 0.95)
 
@@ -27,14 +28,13 @@ func _ready() -> void:
 	box(Vector3(0.1, 3, 5), Vector3(2.4, 1.5, 0), wall)
 	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, -2.13), dark)
 
-	# Table
-	box(Vector3(1.5, 0.05, 1.2), Vector3(0, TABLE_Y - 0.032, 0), wood)
-	box(Vector3(1.34, 0.01, 1.04), Vector3(0, TABLE_Y - 0.005, 0), felt)
-	for s in [-1, 1]:
-		box(Vector3(1.5, 0.03, 0.08), Vector3(0, TABLE_Y, s * 0.56), wood)
-		box(Vector3(0.08, 0.03, 1.04), Vector3(s * 0.71, TABLE_Y, 0), wood)
-		for z in [-1, 1]:
-			box(Vector3(0.08, 0.7, 0.08), Vector3(s * 0.66, 0.35, z * 0.51), dark)
+	# Table: "Domino's Table" by Jorgemorillo (CC BY 4.0), see CREDITS.md.
+	# Model felt is at y=0.984 and its feet at y=-1; squash it to TABLE_Y.
+	var table: Node3D = TABLE.instantiate()
+	var sy := TABLE_Y / 1.984
+	table.scale = Vector3(1.0, sy, 1.0)
+	table.position.y = TABLE_Y - 0.984 * sy
+	add_child(table)
 
 	# Shelf with bottles and a window with night light
 	box(Vector3(1.6, 0.04, 0.22), Vector3(-1.0, 1.35, -2.05), dark)
@@ -118,9 +118,9 @@ func _person(pos: Vector3, yaw: float, shirt: Color) -> void:
 		_mesh(palm, skin, Vector3(s * 0.19, 0.787, 0.35), root)
 		for f in 4:
 			_mesh(finger, skin, Vector3(s * 0.19 - 0.025 + f * 0.0167, 0.785, 0.405), root).rotation.x = PI / 2
-	var chair := BoxMesh.new()
-	chair.size = Vector3(0.46, 1.0, 0.05)
-	_mesh(chair, _plain(Color(0.09, 0.045, 0.02), 0.6), Vector3(0, 0.6, -0.24), root)
+	var chair: Node3D = CHAIR.instantiate()
+	chair.position = Vector3(0, 0, -0.08)
+	root.add_child(chair)
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

@@ -61,6 +61,13 @@ func _build_ui() -> void:
 	theme.default_font_size = 26
 	root.theme = theme
 	layer.add_child(root)
+	var credit := Label.new()
+	credit.text = "Table model: Jorgemorillo, CC BY 4.0 (modified)"
+	credit.add_theme_font_size_override("font_size", 13)
+	credit.modulate = Color(1, 1, 1, 0.45)
+	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(credit)
 	info = _label(root, Control.PRESET_TOP_WIDE, 18)
 	counts = _label(root, Control.PRESET_TOP_WIDE, 58)
 	counts.modulate = Color(1, 0.85, 0.6, 0.85)
