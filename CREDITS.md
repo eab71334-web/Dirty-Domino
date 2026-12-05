@@ -6,3 +6,4 @@
   Changes: brand logos removed from the textures, proportions rescaled.
 - Plastic monobloc chair: Poly Haven (https://polyhaven.com), CC0.
 - DejaVu Sans font: see fonts/DejaVu-LICENSE.txt
+- Players: generated with Sabak Engine (our own); body, rig and morph data from MakeHuman, CC0.

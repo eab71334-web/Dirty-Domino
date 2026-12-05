@@ -2,6 +2,10 @@ extends Node3D
 ## Old night cafe built in code: table, hanging lamp, tea, three placeholder players.
 
 const TABLE_Y := 0.75
+const Person := preload("res://scripts/person.gd")
+const SALEM := preload("res://assets/people/player_salem.glb")
+const HAJ := preload("res://assets/people/player_haj.glb")
+const MUFTAH := preload("res://assets/people/player_muftah.glb")
 const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 
@@ -57,10 +61,10 @@ func _ready() -> void:
 		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.009, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.9))
 		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
-	# Opponents (placeholders): right, across, left
-	_person(Vector3(1.02, 0, 0), -PI / 2, Color(0.2, 0.09, 0.07))
-	_person(Vector3(0, 0, -0.9), 0.0, Color(0.07, 0.1, 0.16))
-	_person(Vector3(-1.02, 0, 0), PI / 2, Color(0.12, 0.13, 0.08))
+	# Opponents: right, across, left
+	_person(Vector3(1.02, 0, 0), -PI / 2, SALEM)
+	_person(Vector3(0, 0, -0.9), 0.0, HAJ)
+	_person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH)
 
 	# Hanging lamp
 	cylinder(0.004, 0.004, 1.0, Vector3(0, 2.32, 0), dark)
@@ -92,37 +96,23 @@ func _ready() -> void:
 	fill.light_specular = 0.1
 	add_child(fill)
 
-func _person(pos: Vector3, yaw: float, shirt: Color) -> void:
-	var root := Node3D.new()
+func _person(pos: Vector3, yaw: float, scene: PackedScene) -> void:
+	var root := Person.new()
 	root.position = pos
 	root.rotation.y = yaw
-	add_child(root)
-	var cloth := _plain(shirt, 0.9)
-	var skin := _plain(Color(0.42, 0.26, 0.18), 0.7)
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.19
-	torso.height = 0.65
-	_mesh(torso, cloth, Vector3(0, 0.82, 0), root)
-	var head := SphereMesh.new()
-	head.radius = 0.11
-	head.height = 0.25
-	_mesh(head, skin, Vector3(0, 1.24, 0.02), root)
-	var palm := BoxMesh.new()
-	palm.size = Vector3(0.065, 0.022, 0.07)
-	var finger := CapsuleMesh.new()
-	finger.radius = 0.0085
-	finger.height = 0.065
-	var arm := CapsuleMesh.new()
-	arm.radius = 0.045
-	arm.height = 0.34
-	for s in [-1, 1]:
-		_mesh(arm, cloth, Vector3(s * 0.19, 0.82, 0.18), root).rotation.x = 1.25
-		_mesh(palm, skin, Vector3(s * 0.19, 0.787, 0.35), root)
-		for f in 4:
-			_mesh(finger, skin, Vector3(s * 0.19 - 0.025 + f * 0.0167, 0.785, 0.405), root).rotation.x = PI / 2
 	var chair: Node3D = CHAIR.instantiate()
 	chair.position = Vector3(0, 0, -0.08)
 	root.add_child(chair)
+	root.setup(scene)
+	add_child(root)
+	# soft face light so the players are readable in the dark cafe
+	var face := OmniLight3D.new()
+	face.position = pos * 0.55 + Vector3(0, 1.45, 0)
+	face.omni_range = 1.1
+	face.light_energy = 0.35
+	face.light_color = Color(1.0, 0.82, 0.62)
+	face.light_specular = 0.1
+	add_child(face)
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
