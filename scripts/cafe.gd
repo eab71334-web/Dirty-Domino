@@ -54,8 +54,8 @@ func _ready() -> void:
 	var tea := _plain(Color(0.55, 0.2, 0.03, 0.85), 0.05)
 	tea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for p in [Vector3(-0.6, 0, 0.4), Vector3(0.6, 0, -0.4), Vector3(-0.58, 0, -0.42), Vector3(0.62, 0, 0.38)]:
-		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.003, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.9))
-		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.04, 0), tea)
+		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.009, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.9))
+		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
 	# Opponents (placeholders): right, across, left
 	_person(Vector3(1.02, 0, 0), -PI / 2, Color(0.2, 0.09, 0.07))
@@ -80,14 +80,16 @@ func _ready() -> void:
 	spot.spot_range = 3.0
 	spot.spot_angle = 62
 	spot.light_color = Color(1.0, 0.82, 0.58)
-	spot.light_energy = 1.5
+	spot.light_energy = 0.8
+	spot.light_specular = 0.1
 	spot.shadow_enabled = true
 	add_child(spot)
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, 1.7, 0.2)
 	fill.omni_range = 3.5
 	fill.light_color = Color(1.0, 0.7, 0.45)
-	fill.light_energy = 0.35
+	fill.light_energy = 0.2
+	fill.light_specular = 0.1
 	add_child(fill)
 
 func _person(pos: Vector3, yaw: float, shirt: Color) -> void:

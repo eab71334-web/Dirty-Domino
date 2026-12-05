@@ -20,4 +20,9 @@ func _ready() -> void:
 		await get_tree().create_timer(0.25).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shot.png")
+	await get_tree().create_timer(1.2).timeout
+	while main.busy:
+		await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("res://seat.png")
 	get_tree().quit()
