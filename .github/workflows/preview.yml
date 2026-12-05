@@ -22,10 +22,10 @@ jobs:
           test -f shot.png
       - name: Push screenshot to preview-shot branch
         run: |
-          cp shot.png seat.png /tmp/
+          cp shot.png seat.png boom.png /tmp/
           git checkout --orphan preview-shot
           git rm -rfq .
-          cp /tmp/shot.png /tmp/seat.png .
-          git add shot.png seat.png
+          cp /tmp/shot.png /tmp/seat.png /tmp/boom.png .
+          git add shot.png seat.png boom.png
           git -c user.name=ci -c user.email=ci@localhost commit -qm "preview"
           git push -f origin preview-shot

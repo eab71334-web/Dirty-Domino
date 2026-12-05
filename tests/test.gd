@@ -5,9 +5,12 @@ func _ready() -> void:
 	var fails := 0
 	for g in 500:
 		var r := Rules.new()
+		r.out = [false, g % 3 == 0, false, g % 5 == 0]
 		r.deal(g)
 		var steps := 0
 		while not r.over and steps < 200:
+			if g % 2 == 0 and not r.hands[r.turn].is_empty():
+				r.hide_tile(r.turn, r.hands[r.turn].back())
 			var m := r.ai_choice()
 			if m.is_empty():
 				r.pass_turn()
@@ -17,12 +20,29 @@ func _ready() -> void:
 		var total: int = r.chain.size()
 		for h in r.hands:
 			total += h.size()
-		if not r.over or total != 28:
+		total += 4 - r.sleeve.count(null)
+		if not r.over or total != 7 * r.active() or r.out[maxi(r.winner, 0)] and r.winner >= 0:
 			fails += 1
 	var main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await get_tree().create_timer(6.0).timeout
 	if main.rules.hands.size() != 4:
+		fails += 1
+	# accusations and elimination
+	for i in 3:
+		main.fuse[2] = i
+	main.fuse = [0, 0, 2, 0]
+	main.cheated = [false, false, true, false]
+	await main.accuse(0, 2)
+	if not main.rules.out[2] or main.fuse[2] != 3:
+		fails += 1
+	main.new_game()
+	if main.rules.hands[2].size() != 0:
+		fails += 1
+	var before: int = main.fuse[0]
+	main.cheated = [false, false, false, false]
+	await main.accuse(0, 1)
+	if main.fuse[0] != before + 1:
 		fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)

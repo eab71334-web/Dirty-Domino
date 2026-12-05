@@ -9,6 +9,28 @@ var turn := 0
 var passes := 0
 var winner := -1
 var over := false
+var out := [false, false, false, false]   # eliminated seats (kept between rounds)
+var sleeve: Array = [null, null, null, null]   # tile hidden by each seat
+var opener = null
+
+func active() -> int:
+	return out.count(false)
+
+func _advance() -> void:
+	for i in 4:
+		turn = (turn + 1) % 4
+		if not out[turn]:
+			return
+
+## Cheat: hide a tile up the sleeve (once per round, never the last or the opener).
+func hide_tile(p: int, t: Vector2i) -> bool:
+	if over or out[p] or sleeve[p] != null or hands[p].size() < 2 or not hands[p].has(t):
+		return false
+	if chain.is_empty() and t == opener:
+		return false
+	hands[p].erase(t)
+	sleeve[p] = t
+	return true
 
 func deal(seed_value: int = -1) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -27,21 +49,28 @@ func deal(seed_value: int = -1) -> void:
 		deck[j] = t
 	hands = []
 	for p in 4:
-		hands.append(deck.slice(p * 7, p * 7 + 7))
+		hands.append([] if out[p] else deck.slice(p * 7, p * 7 + 7))
 	chain = []
 	left_end = -1
 	right_end = -1
 	passes = 0
 	winner = -1
 	over = false
+	sleeve = [null, null, null, null]
+	# opening: the highest double on the table, else the heaviest tile
+	var best := -1
 	for p in 4:
-		if hands[p].has(Vector2i(6, 6)):
-			turn = p
+		for t in hands[p]:
+			var s: int = t.x + t.y + (100 if t.x == t.y else 0)
+			if s > best:
+				best = s
+				opener = t
+				turn = p
 
 ## Sides (-1 left, 1 right) where the tile fits.
 func sides_for(t: Vector2i) -> Array:
 	if chain.is_empty():
-		return [1] if t == Vector2i(6, 6) else []
+		return [1] if t == opener else []
 	var out: Array = []
 	if t.x == left_end or t.y == left_end:
 		out.append(-1)
@@ -79,16 +108,18 @@ func play(t: Vector2i, side: int) -> Array:
 		over = true
 		winner = turn
 	else:
-		turn = (turn + 1) % 4
+		_advance()
 	return [inner, outer]
 
 func pass_turn() -> void:
 	assert(not over and not can_play(turn))
 	passes += 1
-	if passes >= 4:
+	if passes >= active():
 		over = true
 		var best := 999
 		for p in 4:
+			if out[p]:
+				continue
 			var s := pips(p)
 			if s < best:
 				best = s
@@ -96,7 +127,7 @@ func pass_turn() -> void:
 			elif s == best:
 				winner = -1
 	else:
-		turn = (turn + 1) % 4
+		_advance()
 
 func pips(p: int) -> int:
 	var s := 0

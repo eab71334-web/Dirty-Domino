@@ -25,12 +25,22 @@ var press_pos := Vector2.ZERO
 var dragging := false
 var game_id := 0
 var clack: AudioStreamPlayer
+const MAX_FUSE := 3
+var fuse := [0, 0, 0, 0]            # strikes; at MAX_FUSE the chair blows
+var cheated := [false, false, false, false]   # this round, not yet caught
+var cheat_box: HBoxContainer
+var accuse_box: HBoxContainer
+var hide_mode := false
+var judging := false               # an accusation is being shown
+var cafe: Node3D
+var sounds := {}
 var busy := false          # camera is showing the player's move
 const SEAT_POS := Vector3(0, 1.43, 1.02)
 const TOP_POS := Vector3(0, 1.62, 0.36)
 
 func _ready() -> void:
-	add_child(Cafe.new())
+	cafe = Cafe.new()
+	add_child(cafe)
 	cam = Camera3D.new()
 	cam.position = SEAT_POS
 	cam.fov = 60
@@ -44,6 +54,14 @@ func _ready() -> void:
 	clack = AudioStreamPlayer.new()
 	clack.stream = _make_clack()
 	add_child(clack)
+	# recorded sounds are picked up from res://audio/ when present
+	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong"]:
+		var path := "res://audio/%s.mp3" % n
+		if ResourceLoader.exists(path):
+			var a := AudioStreamPlayer.new()
+			a.stream = load(path)
+			add_child(a)
+			sounds[n] = a
 	_build_ui()
 	new_game()
 
@@ -83,7 +101,27 @@ func _build_ui() -> void:
 	_button(side_box, "◄ يسار", func(): _human_play(selected, -1))
 	_button(side_box, "يمين ►", func(): _human_play(selected, 1))
 	side_box.visible = false
-	again = _button(root, "لعبة جديدة", new_game)
+	cheat_box = HBoxContainer.new()
+	cheat_box.add_theme_constant_override("separation", 14)
+	cheat_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	cheat_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cheat_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	cheat_box.offset_right = -20
+	cheat_box.offset_bottom = -16
+	root.add_child(cheat_box)
+	_button(cheat_box, "خبّي حجرة", _toggle_hide).custom_minimum_size = Vector2(170, 70)
+	_button(cheat_box, "اتّهم!", func(): accuse_box.visible = not accuse_box.visible).custom_minimum_size = Vector2(130, 70)
+	accuse_box = HBoxContainer.new()
+	accuse_box.add_theme_constant_override("separation", 18)
+	accuse_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	accuse_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	accuse_box.offset_top = 40
+	accuse_box.visible = false
+	root.add_child(accuse_box)
+	for p in [3, 2, 1]:
+		var b := _button(accuse_box, NAMES[p], accuse.bind(0, p))
+		b.name = "seat%d" % p
+	again = _button(root, "جولة جديدة", new_game)
 	again.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	again.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	again.visible = false
@@ -109,6 +147,18 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 
 func new_game() -> void:
 	game_id += 1
+	# a finished match (someone is last, or we blew up) starts over
+	if rules.out[0] or rules.active() < 2:
+		rules.out = [false, false, false, false]
+		fuse = [0, 0, 0, 0]
+		for p in cafe.players:
+			cafe.players[p].visible = true
+	cheated = [false, false, false, false]
+	hide_mode = false
+	judging = false
+	busy = false
+	cam.position = SEAT_POS
+	_aim()
 	rules.deal()
 	for c in table_root.get_children():
 		c.queue_free()
@@ -117,6 +167,7 @@ func new_game() -> void:
 	again.visible = false
 	side_box.visible = false
 	_show_hand()
+	_play_sound("haj_start")
 	_next_turn()
 
 func _show_hand() -> void:
@@ -140,40 +191,186 @@ func _show_hand() -> void:
 
 func _status(msg: String) -> void:
 	info.text = msg
-	counts.text = "%s: %d    %s: %d    %s: %d" % [
-		NAMES[3], rules.hands[3].size(), NAMES[2], rules.hands[2].size(), NAMES[1], rules.hands[1].size()]
+	var lines: Array = []
+	for p in 4:
+		var dots := "●".repeat(fuse[p]) + "○".repeat(MAX_FUSE - fuse[p])
+		var tiles := "طار" if rules.out[p] else str(rules.hands[p].size())
+		lines.append("%s: %s  %s" % [NAMES[p], tiles, dots])
+	counts.text = "\n".join(lines)
+	for b in accuse_box.get_children():
+		b.visible = not rules.out[int(String(b.name).right(1))]
 
 func _next_turn() -> void:
 	var id := game_id
 	_show_hand()
+	cheat_box.visible = not rules.over and not rules.out[0]
 	if rules.over:
-		if rules.winner < 0:
-			_status("تعادل، اللعبة تسكرت")
-		else:
-			_status("ربحت! 🎉" if rules.winner == 0 else "ربح %s" % NAMES[rules.winner])
-		again.visible = true
+		_end_round()
 		return
 	var p := rules.turn
 	if p == 0 and rules.can_play(0):
 		_status("دورك: اضغط على حجرة مرفوعة")
 		return
 	_status("ما عندكش، دق!" if p == 0 else "دور %s..." % NAMES[p])
-	await get_tree().create_timer(1.1).timeout
-	if id != game_id:
+	await get_tree().create_timer(0.9).timeout
+	if id != game_id or not await _wait_judge(id):
 		return
+	if p != 0:
+		await _ai_tricks(p, id)
+		if id != game_id or not await _wait_judge(id) or rules.turn != p:
+			return
 	var move := rules.ai_choice()
 	if move.is_empty():
 		_status("%s دق" % NAMES[p])
 		rules.pass_turn()
 		await get_tree().create_timer(0.7).timeout
-		if id != game_id:
-			return
 	else:
-		_place(move[0], move[1], p)
+		await _place(move[0], move[1], p)
+	if id != game_id or not await _wait_judge(id):
+		return
 	_next_turn()
 
+## False if the round ended or restarted while an accusation was shown.
+func _wait_judge(id: int) -> bool:
+	while judging and id == game_id:
+		await get_tree().create_timer(0.1).timeout
+	return id == game_id
+
+func _ai_tricks(p: int, id: int) -> void:
+	# maybe call out a player who cheated
+	for q in 4:
+		if q != p and cheated[q] and not rules.out[q] and randf() < 0.16:
+			await accuse(p, q)
+			return
+	if rules.sleeve[p] == null and rules.hands[p].size() > 2 and randf() < 0.18:
+		var heavy: Vector2i = rules.hands[p][0]
+		for t in rules.hands[p]:
+			if t != rules.opener and t.x + t.y > heavy.x + heavy.y:
+				heavy = t
+		if rules.hide_tile(p, heavy):
+			cheated[p] = true
+			_play_sound("sneak")
+			await cafe.players[p].sneak()
+			if id == game_id:
+				_status("دور %s..." % NAMES[p])
+
+func _end_round() -> void:
+	cheat_box.visible = false
+	accuse_box.visible = false
+	var msg := "تعادل، اللعبة تسكرت"
+	if rules.winner >= 0:
+		msg = "ربحت! 🎉" if rules.winner == 0 else "ربح %s" % NAMES[rules.winner]
+	# the heaviest remaining hand burns one step of fuse
+	var loser := -1
+	var worst := 0
+	for p in 4:
+		if not rules.out[p] and p != rules.winner and rules.pips(p) > worst:
+			worst = rules.pips(p)
+			loser = p
+	_status(msg)
+	if loser >= 0:
+		var id := game_id
+		judging = true
+		await get_tree().create_timer(1.2).timeout
+		if id != game_id:
+			return
+		await _strike(loser, "%s — أثقل يد: %s" % [msg, NAMES[loser]])
+		judging = false
+	again.visible = true
+
+func accuse(by: int, who: int) -> void:
+	if judging or rules.over or rules.out[by] or rules.out[who]:
+		return
+	var id := game_id
+	judging = true
+	accuse_box.visible = false
+	side_box.visible = false
+	_play_sound("accuse")
+	_status("%s يضرب الطاولة: %s غشاش!" % [NAMES[by], NAMES[who]])
+	await cafe.players[by].slam(Vector3(0, Cafe.TABLE_Y, 0) + cafe.players[by].position * 0.3, _bang)
+	await get_tree().create_timer(0.5).timeout
+	if id != game_id:
+		return
+	var right: bool = cheated[who]
+	var punished := who if right else by
+	var msg := ("صح! %s كان يغش" if right else "غلط! %s بريء") % NAMES[who]
+	if right:
+		cheated[who] = false
+	_play_sound("caught" if right else "wrong")
+	await _strike(punished, msg)
+	if id != game_id:
+		return
+	judging = false
+	_show_hand()
+	if rules.over:
+		_end_round()
+
+func _strike(p: int, msg: String) -> void:
+	fuse[p] = mini(fuse[p] + 1, MAX_FUSE)
+	_status("%s — فتيل %s يقرّب" % [msg, NAMES[p]])
+	await get_tree().create_timer(1.2).timeout
+	if fuse[p] < MAX_FUSE or rules.out[p]:
+		return
+	_explode(p)
+	rules.out[p] = true
+	# the round cannot go on without them: drop their tiles and move on
+	if not rules.over:
+		rules.over = rules.active() < 2 or p == 0
+		if rules.over:
+			rules.winner = -1 if rules.active() > 1 else rules.out.find(false)
+		elif rules.turn == p:
+			rules._advance()
+	_status("بووم! %s طار من اللعبة" % NAMES[p])
+	await get_tree().create_timer(1.8).timeout
+	cafe.players[p].visible = false
+
+## Coloured smoke bomb under the chair.
+func _explode(p: int) -> void:
+	_play_sound("boom")
+	var at: Vector3 = cafe.players[p].position * 0.92 + Vector3(0, 0.85, 0)
+	if p == 0:
+		at = Vector3(0, 1.05, 0.55)
+	for colour in [Color(0.95, 0.15, 0.45), Color(0.1, 0.75, 0.9), Color(1.0, 0.75, 0.1), Color(0.45, 0.9, 0.2)]:
+		var puff := SphereMesh.new()
+		puff.radius = 0.045
+		puff.height = 0.09
+		puff.radial_segments = 8
+		puff.rings = 4
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(colour, 0.55)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		puff.material = mat
+		var fx := CPUParticles3D.new()
+		fx.mesh = puff
+		fx.amount = 45
+		fx.lifetime = 2.2
+		fx.one_shot = true
+		fx.explosiveness = 0.92
+		fx.direction = Vector3.UP
+		fx.spread = 75.0
+		fx.initial_velocity_min = 0.25
+		fx.initial_velocity_max = 0.9
+		fx.damping_min = 0.5
+		fx.damping_max = 0.9
+		fx.gravity = Vector3(0, 0.12, 0)
+		fx.scale_amount_min = 0.7
+		fx.scale_amount_max = 2.2
+		fx.position = at
+		add_child(fx)
+		fx.emitting = true
+		get_tree().create_timer(3.0).timeout.connect(fx.queue_free)
+
+func _toggle_hide() -> void:
+	if judging or rules.over or rules.sleeve[0] != null:
+		_status("ما عادش تقدر تخبي في هذي الجولة")
+		return
+	hide_mode = not hide_mode
+	side_box.visible = false
+	_status("اضغط على الحجرة اللي تبي تخبيها" if hide_mode else "لغينا")
+
 func _human_play(t: Vector2i, side: int) -> void:
-	if busy or rules.turn != 0 or rules.over or not rules.sides_for(t).has(side):
+	if busy or judging or rules.turn != 0 or rules.over or not rules.sides_for(t).has(side):
 		return
 	selected = Vector2i(-1, -1)
 	side_box.visible = false
@@ -181,12 +378,15 @@ func _human_play(t: Vector2i, side: int) -> void:
 	var id := game_id
 	# lean over the table, put the tile down, sit back
 	await _move_camera(TOP_POS, Vector3(-1.25, 0, 0), 0.45)
-	_place(t, side, 0)
-	_show_hand()
-	await get_tree().create_timer(0.8).timeout
+	if id != game_id:
+		return
+	if rules.turn == 0 and not rules.over and rules.sides_for(t).has(side):
+		await _place(t, side, 0)
+		_show_hand()
+		await get_tree().create_timer(0.5).timeout
 	await _move_camera(SEAT_POS, Vector3(-0.52 + look.y, look.x, 0), 0.4)
 	busy = false
-	if id == game_id:
+	if id == game_id and await _wait_judge(id):
 		_next_turn()
 
 func _move_camera(pos: Vector3, rot: Vector3, time: float) -> void:
@@ -225,13 +425,24 @@ func _place(t: Vector2i, side: int, player: int) -> void:
 	table_root.add_child(n)
 	var target := Vector3(x, Cafe.TABLE_Y + Tile.H / 2, z)
 	n.rotation.y = PI / 2 if double else 0.0
-	var starts := [Vector3(0, 0.95, 0.55), Vector3(0.65, 0.95, 0), Vector3(0, 0.95, -0.55), Vector3(-0.65, 0.95, 0)]
-	n.position = starts[player]
-	var tw := create_tween()
-	tw.tween_property(n, "position", target, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func():
-		clack.pitch_scale = randf_range(0.9, 1.1)
-		clack.play())
+	var person: Node3D = cafe.players[player]
+	var spot := table_root.to_global(target)
+	n.position = table_root.to_local(person.hand_position())
+	var tw := n.create_tween()
+	tw.tween_property(n, "position", target + Vector3(0, 0.17, 0), 0.22)
+	tw.tween_property(n, "position", target, 0.11).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await person.slam(spot, _bang)
+
+func _bang() -> void:
+	if sounds.has("slam"):
+		_play_sound("slam")
+		return
+	clack.pitch_scale = randf_range(0.9, 1.1)
+	clack.play()
+
+func _play_sound(n: String) -> void:
+	if sounds.has(n):
+		sounds[n].play()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if busy:
@@ -252,7 +463,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_aim()
 
 func _tap(pos: Vector2) -> void:
-	if rules.turn != 0 or rules.over:
+	if rules.over or judging or (rules.turn != 0 and not hide_mode):
 		return
 	var best := Vector2i(-1, -1)
 	var best_d := 60.0
@@ -262,6 +473,21 @@ func _tap(pos: Vector2) -> void:
 			best_d = d
 			best = t
 	if best.x < 0:
+		return
+	if hide_mode:
+		if rules.hide_tile(0, best):
+			hide_mode = false
+			cheated[0] = true
+			selected = Vector2i(-1, -1)
+			_play_sound("sneak")
+			cafe.players[0].sneak()
+			_show_hand()
+			_status("خبيتها في كمّك... ما تنكشفش")
+			# hiding the only playable tile leaves nothing to do on our turn
+			if rules.turn == 0 and not rules.can_play(0):
+				_next_turn()
+		else:
+			_status("هذي ما تتخباش")
 		return
 	var sides := rules.sides_for(best)
 	side_box.visible = false

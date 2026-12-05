@@ -9,6 +9,8 @@ const MUFTAH := preload("res://assets/people/player_muftah.glb")
 const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 
+var players := {}   # seat index -> Person
+
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -62,9 +64,17 @@ func _ready() -> void:
 		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
 	# Opponents: right, across, left
-	_person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035))
-	_person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68))
-	_person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03))
+	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035))
+	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68))
+	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03))
+	# our own arms
+	var me := Person.new()
+	me.first_person = true
+	me.position = Vector3(0, 0, 1.04)
+	me.rotation.y = PI
+	me.setup(SALEM, Color.BLACK)
+	add_child(me)
+	players[0] = me
 
 	# Hanging lamp
 	cylinder(0.004, 0.004, 1.0, Vector3(0, 2.32, 0), dark)
@@ -96,7 +106,7 @@ func _ready() -> void:
 	fill.light_specular = 0.1
 	add_child(fill)
 
-func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color) -> void:
+func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color) -> Node3D:
 	var root := Person.new()
 	root.position = pos
 	root.rotation.y = yaw
@@ -113,6 +123,7 @@ func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color) -> void:
 	face.light_color = Color(1.0, 0.82, 0.62)
 	face.light_specular = 0.1
 	add_child(face)
+	return root
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

@@ -3,12 +3,22 @@ extends Node3D
 ## standing; it is posed into the chair here. Local +Z faces the table.
 
 const HIP := Vector3(0, 0.54, -0.07)
+const SKIN_C := preload("res://assets/tex/skin_color.jpg")
+const SKIN_N := preload("res://assets/tex/skin_normal.png")
+const CLOTH_C := preload("res://assets/tex/fabric_color.jpg")
+const CLOTH_N := preload("res://assets/tex/fabric_normal.png")
 
 var skel: Skeleton3D
 var model: Node3D
 var head := -1
 var head_base := Quaternion.IDENTITY
 var clock := 0.0
+var first_person := false   # our own body: head hidden, no cap
+var _base := {}             # arm bone -> pose before IK
+var _hand := {}             # side -> current wrist target
+var _rest := {}             # side -> resting wrist target
+var _pole := {}
+var _tween: Tween
 var cap_color := Color(0.05, 0.05, 0.06)
 
 func setup(scene: PackedScene, cap: Color) -> void:
@@ -19,6 +29,7 @@ func setup(scene: PackedScene, cap: Color) -> void:
 	clock = randf() * 20.0
 
 func _ready() -> void:
+	_dress()
 	for s in ["L", "R"]:
 		var side := 1.0 if _pos("upperleg01" + s).x > 0 else -1.0
 		_aim("upperleg01" + s, "lowerleg01" + s, Vector3(side * 0.16, 0.02, 1.0))
@@ -31,13 +42,22 @@ func _ready() -> void:
 	model.position += HIP - hips
 	for s in ["L", "R"]:
 		var side := 1.0 if _pos("upperarm01" + s).x > 0 else -1.0
-		_reach(s, Vector3(side * 0.17, 0.775, 0.31), Vector3(side * 0.8, -0.5, -0.3))
+		for part in ["upperarm01", "lowerarm01", "wrist"]:
+			_base[part + s] = skel.get_bone_pose_rotation(_bone(part + s))
+		_rest[s] = Vector3(side * 0.17, 0.775, 0.31)
+		_pole[s] = Vector3(side * 0.8, -0.5, -0.3)
+		_solve(_rest[s], s)
 	head = _bone("head")
-	if head >= 0:
-		_wear_cap()
-		# the standing model looks a bit upward: tip the chin down toward the table
-		head_base = Quaternion(Vector3.RIGHT, 0.34) * skel.get_bone_pose_rotation(head)
-		skel.set_bone_pose_rotation(head, head_base)
+	if head < 0:
+		return
+	if first_person:
+		skel.set_bone_pose_scale(head, Vector3.ONE * 0.001)
+		head = -1
+		return
+	_wear_cap()
+	# the standing model looks a bit upward: tip the chin down toward the table
+	head_base = Quaternion(Vector3.RIGHT, 0.34) * skel.get_bone_pose_rotation(head)
+	skel.set_bone_pose_rotation(head, head_base)
 
 ## Soft felt cap (shanna / taqiya), fitted to the top of the skull.
 func _wear_cap() -> void:
@@ -62,7 +82,7 @@ func _wear_cap() -> void:
 	holder.bone_name = skel.get_bone_name(head)
 	skel.add_child(holder)
 	holder.add_child(cap)
-	var wanted := Transform3D(Basis.IDENTITY, head_rest.origin + Vector3(0, rise - 0.062, 0.012))
+	var wanted := Transform3D(Basis.IDENTITY, head_rest.origin + Vector3(0, rise - 0.078, 0.012))
 	var local := head_rest.affine_inverse() * wanted
 	cap.transform = Transform3D(local.basis * Basis.from_scale(Vector3(1.0, 1.0, 1.12)), local.origin)
 
@@ -121,3 +141,64 @@ func _reach(s: String, target: Vector3, pole: Vector3) -> void:
 	_aim("upperarm01" + s, "lowerarm01" + s, elbow - a)
 	_aim("lowerarm01" + s, "wrist" + s, a + dir * d - _pos("lowerarm01" + s))
 	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12, 1.0))
+
+func _solve(target: Vector3, s: String) -> void:
+	_hand[s] = target
+	for part in ["upperarm01", "lowerarm01", "wrist"]:
+		skel.set_bone_pose_rotation(_bone(part + s), _base[part + s])
+	_reach(s, target, _pole[s])
+
+## The hand on this player's right side (nearest to where tiles come from).
+func hand_side() -> String:
+	return "R"
+
+func hand_position() -> Vector3:
+	return to_global(_hand[hand_side()])
+
+func _glide(to: Vector3, time: float, ease_type := Tween.EASE_IN_OUT) -> void:
+	var s := hand_side()
+	var from: Vector3 = _hand[s]
+	_tween = create_tween()
+	_tween.tween_method(func(k: float): _solve(from.lerp(to, k), s), 0.0, 1.0, time) \
+		.set_trans(Tween.TRANS_SINE).set_ease(ease_type)
+	await _tween.finished
+
+## Lift the hand and slam it down at `spot` (global). Calls `hit` on impact.
+func slam(spot: Vector3, hit: Callable) -> void:
+	if _tween:
+		_tween.kill()
+	var s := hand_side()
+	var local := to_local(spot)
+	local.y = 0.785
+	await _glide(local.lerp(_rest[s], 0.35) + Vector3(0, 0.2, 0), 0.22)
+	await _glide(local, 0.11, Tween.EASE_IN)
+	hit.call()
+	await get_tree().create_timer(0.1).timeout
+	await _glide(_rest[s], 0.3)
+
+## Suspicious move: the hand slips under the table and comes back.
+func sneak() -> void:
+	if _tween:
+		_tween.kill()
+	var s := hand_side()
+	var side: float = signf(_rest[s].x)
+	await _glide(Vector3(side * 0.2, 0.62, 0.2), 0.35)
+	await get_tree().create_timer(0.45).timeout
+	await _glide(_rest[s], 0.35)
+
+## Cloth weave and skin variation on top of the model's flat colours.
+func _dress() -> void:
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mini(mi.mesh.get_surface_count(), 3):
+			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null:
+				continue
+			var m := src.duplicate() as BaseMaterial3D
+			var is_skin := i == 0
+			m.albedo_texture = SKIN_C if is_skin else CLOTH_C
+			m.normal_enabled = true
+			m.normal_texture = SKIN_N if is_skin else CLOTH_N
+			m.normal_scale = 0.5 if is_skin else 0.9
+			m.roughness = 0.58 if is_skin else 0.95
+			m.uv1_scale = Vector3.ONE * (5.0 if is_skin else 12.0)
+			mi.set_surface_override_material(i, m)
