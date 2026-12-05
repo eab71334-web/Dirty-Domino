@@ -31,6 +31,7 @@ var cheated := [false, false, false, false]   # this round, not yet caught
 var cheat_box: HBoxContainer
 var accuse_box: HBoxContainer
 var hide_mode := false
+var round_ended := false
 var judging := false               # an accusation is being shown
 var cafe: Node3D
 var sounds := {}
@@ -156,6 +157,7 @@ func new_game() -> void:
 	cheated = [false, false, false, false]
 	hide_mode = false
 	judging = false
+	round_ended = false
 	busy = false
 	cam.position = SEAT_POS
 	_aim()
@@ -215,9 +217,15 @@ func _next_turn() -> void:
 	await get_tree().create_timer(0.9).timeout
 	if id != game_id or not await _wait_judge(id):
 		return
+	if rules.over or rules.turn != p:
+		_next_turn()
+		return
 	if p != 0:
 		await _ai_tricks(p, id)
-		if id != game_id or not await _wait_judge(id) or rules.turn != p:
+		if id != game_id or not await _wait_judge(id):
+			return
+		if rules.over or rules.turn != p:
+			_next_turn()
 			return
 	var move := rules.ai_choice()
 	if move.is_empty():
@@ -255,6 +263,9 @@ func _ai_tricks(p: int, id: int) -> void:
 				_status("دور %s..." % NAMES[p])
 
 func _end_round() -> void:
+	if round_ended:
+		return
+	round_ended = true
 	cheat_box.visible = false
 	accuse_box.visible = false
 	var msg := "تعادل، اللعبة تسكرت"

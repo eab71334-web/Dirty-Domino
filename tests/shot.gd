@@ -21,16 +21,24 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shot.png")
 	await get_tree().create_timer(1.2).timeout
-	while main.busy:
+	for i in 50:
+		if not main.busy:
+			break
 		await get_tree().create_timer(0.2).timeout
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://seat.png")
 	main.fuse = [0, 0, 2, 0]
 	main.new_game()
 	await get_tree().create_timer(1.0).timeout
+	for i in 100:
+		if not main.judging and not main.rules.over:
+			break
+		await get_tree().create_timer(0.2).timeout
 	main.cheated[2] = true
 	main.accuse(1, 2)
-	while main.fuse[2] < 3:
+	for i in 100:
+		if main.fuse[2] >= 3:
+			break
 		await get_tree().create_timer(0.2).timeout
 	await get_tree().create_timer(1.75).timeout
 	await RenderingServer.frame_post_draw

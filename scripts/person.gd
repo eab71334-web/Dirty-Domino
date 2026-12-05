@@ -19,6 +19,7 @@ var _hand := {}             # side -> current wrist target
 var _rest := {}             # side -> resting wrist target
 var _pole := {}
 var _tween: Tween
+var _action := 0
 var cap_color := Color(0.05, 0.05, 0.06)
 
 func setup(scene: PackedScene, cap: Color) -> void:
@@ -155,36 +156,42 @@ func hand_side() -> String:
 func hand_position() -> Vector3:
 	return to_global(_hand[hand_side()])
 
-func _glide(to: Vector3, time: float, ease_type := Tween.EASE_IN_OUT) -> void:
+## Moves the hand. Waits on a timer (not the tween) so that a move which gets
+## interrupted by a newer one still returns to its caller.
+func _glide(to: Vector3, time: float, mine: int, ease_type := Tween.EASE_IN_OUT) -> void:
+	if mine != _action:
+		return
+	if _tween:
+		_tween.kill()
 	var s := hand_side()
 	var from: Vector3 = _hand[s]
 	_tween = create_tween()
 	_tween.tween_method(func(k: float): _solve(from.lerp(to, k), s), 0.0, 1.0, time) \
 		.set_trans(Tween.TRANS_SINE).set_ease(ease_type)
-	await _tween.finished
+	await get_tree().create_timer(time + 0.02).timeout
 
 ## Lift the hand and slam it down at `spot` (global). Calls `hit` on impact.
 func slam(spot: Vector3, hit: Callable) -> void:
-	if _tween:
-		_tween.kill()
+	_action += 1
+	var mine := _action
 	var s := hand_side()
 	var local := to_local(spot)
 	local.y = 0.785
-	await _glide(local.lerp(_rest[s], 0.35) + Vector3(0, 0.2, 0), 0.22)
-	await _glide(local, 0.11, Tween.EASE_IN)
+	await _glide(local.lerp(_rest[s], 0.35) + Vector3(0, 0.2, 0), 0.22, mine)
+	await _glide(local, 0.11, mine, Tween.EASE_IN)
 	hit.call()
 	await get_tree().create_timer(0.1).timeout
-	await _glide(_rest[s], 0.3)
+	await _glide(_rest[s], 0.3, mine)
 
 ## Suspicious move: the hand slips under the table and comes back.
 func sneak() -> void:
-	if _tween:
-		_tween.kill()
+	_action += 1
+	var mine := _action
 	var s := hand_side()
 	var side: float = signf(_rest[s].x)
-	await _glide(Vector3(side * 0.2, 0.62, 0.2), 0.35)
+	await _glide(Vector3(side * 0.2, 0.62, 0.2), 0.35, mine)
 	await get_tree().create_timer(0.45).timeout
-	await _glide(_rest[s], 0.35)
+	await _glide(_rest[s], 0.35, mine)
 
 ## Cloth weave and skin variation on top of the model's flat colours.
 func _dress() -> void:

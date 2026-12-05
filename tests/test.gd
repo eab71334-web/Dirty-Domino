@@ -44,5 +44,18 @@ func _ready() -> void:
 	await main.accuse(0, 1)
 	if main.fuse[0] != before + 1:
 		fails += 1
+	# an interrupted hand move must still give control back
+	main.rules.out = [false, false, false, false]
+	main.new_game()
+	var done := [0]
+	var first := func():
+		await main.cafe.players[1].slam(Vector3(0, 0.75, 0), func(): pass)
+		done[0] += 1
+	first.call()
+	await get_tree().create_timer(0.1).timeout
+	await main.cafe.players[1].slam(Vector3(0, 0.75, 0), func(): pass)
+	await get_tree().create_timer(1.0).timeout
+	if done[0] != 1:
+		fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)
