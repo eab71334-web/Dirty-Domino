@@ -25,11 +25,14 @@ var press_pos := Vector2.ZERO
 var dragging := false
 var game_id := 0
 var clack: AudioStreamPlayer
+var busy := false          # camera is showing the player's move
+const SEAT_POS := Vector3(0, 1.43, 1.02)
+const TOP_POS := Vector3(0, 1.62, 0.36)
 
 func _ready() -> void:
 	add_child(Cafe.new())
 	cam = Camera3D.new()
-	cam.position = Vector3(0, 1.43, 1.02)
+	cam.position = SEAT_POS
 	cam.fov = 60
 	add_child(cam)
 	_aim()
@@ -159,12 +162,27 @@ func _next_turn() -> void:
 	_next_turn()
 
 func _human_play(t: Vector2i, side: int) -> void:
-	if rules.turn != 0 or rules.over or not rules.sides_for(t).has(side):
+	if busy or rules.turn != 0 or rules.over or not rules.sides_for(t).has(side):
 		return
 	selected = Vector2i(-1, -1)
 	side_box.visible = false
+	busy = true
+	var id := game_id
+	# lean over the table, put the tile down, sit back
+	await _move_camera(TOP_POS, Vector3(-1.25, 0, 0), 0.45)
 	_place(t, side, 0)
-	_next_turn()
+	_show_hand()
+	await get_tree().create_timer(0.8).timeout
+	await _move_camera(SEAT_POS, Vector3(-0.52 + look.y, look.x, 0), 0.4)
+	busy = false
+	if id == game_id:
+		_next_turn()
+
+func _move_camera(pos: Vector3, rot: Vector3, time: float) -> void:
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(cam, "position", pos, time)
+	tw.tween_property(cam, "rotation", rot, time)
+	await tw.finished
 
 func _place(t: Vector2i, side: int, player: int) -> void:
 	var first := rules.chain.is_empty()
@@ -205,6 +223,8 @@ func _place(t: Vector2i, side: int, player: int) -> void:
 		clack.play())
 
 func _unhandled_input(event: InputEvent) -> void:
+	if busy:
+		return
 	# touch is delivered as emulated mouse events too
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
