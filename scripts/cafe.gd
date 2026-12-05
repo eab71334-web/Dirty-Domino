@@ -62,9 +62,9 @@ func _ready() -> void:
 		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
 	# Opponents: right, across, left
-	_person(Vector3(1.02, 0, 0), -PI / 2, SALEM)
-	_person(Vector3(0, 0, -0.9), 0.0, HAJ)
-	_person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH)
+	_person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035))
+	_person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68))
+	_person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03))
 
 	# Hanging lamp
 	cylinder(0.004, 0.004, 1.0, Vector3(0, 2.32, 0), dark)
@@ -96,14 +96,14 @@ func _ready() -> void:
 	fill.light_specular = 0.1
 	add_child(fill)
 
-func _person(pos: Vector3, yaw: float, scene: PackedScene) -> void:
+func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color) -> void:
 	var root := Person.new()
 	root.position = pos
 	root.rotation.y = yaw
 	var chair: Node3D = CHAIR.instantiate()
 	chair.position = Vector3(0, 0, -0.08)
 	root.add_child(chair)
-	root.setup(scene)
+	root.setup(scene, cap)
 	add_child(root)
 	# soft face light so the players are readable in the dark cafe
 	var face := OmniLight3D.new()

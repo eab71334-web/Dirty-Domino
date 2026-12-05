@@ -9,8 +9,10 @@ var model: Node3D
 var head := -1
 var head_base := Quaternion.IDENTITY
 var clock := 0.0
+var cap_color := Color(0.05, 0.05, 0.06)
 
-func setup(scene: PackedScene) -> void:
+func setup(scene: PackedScene, cap: Color) -> void:
+	cap_color = cap
 	model = scene.instantiate()
 	add_child(model)
 	skel = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -32,7 +34,37 @@ func _ready() -> void:
 		_reach(s, Vector3(side * 0.17, 0.775, 0.31), Vector3(side * 0.8, -0.5, -0.3))
 	head = _bone("head")
 	if head >= 0:
-		head_base = skel.get_bone_pose_rotation(head)
+		_wear_cap()
+		# the standing model looks a bit upward: tip the chin down toward the table
+		head_base = Quaternion(Vector3.RIGHT, 0.34) * skel.get_bone_pose_rotation(head)
+		skel.set_bone_pose_rotation(head, head_base)
+
+## Soft felt cap (shanna / taqiya), fitted to the top of the skull.
+func _wear_cap() -> void:
+	var top := -INF
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.get_aabb()
+		top = maxf(top, box.position.y + box.size.y)
+	var head_rest := skel.get_bone_global_rest(head)
+	var rise := top - head_rest.origin.y
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.092
+	mesh.height = 0.088
+	mesh.is_hemisphere = true
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = cap_color
+	mat.roughness = 1.0
+	var cap := MeshInstance3D.new()
+	cap.mesh = mesh
+	cap.material_override = mat
+	cap.scale = Vector3(1.0, 1.0, 1.12)
+	var holder := BoneAttachment3D.new()
+	holder.bone_name = skel.get_bone_name(head)
+	skel.add_child(holder)
+	holder.add_child(cap)
+	var wanted := Transform3D(Basis.IDENTITY, head_rest.origin + Vector3(0, rise - 0.062, 0.012))
+	var local := head_rest.affine_inverse() * wanted
+	cap.transform = Transform3D(local.basis * Basis.from_scale(Vector3(1.0, 1.0, 1.12)), local.origin)
 
 func _process(delta: float) -> void:
 	clock += delta

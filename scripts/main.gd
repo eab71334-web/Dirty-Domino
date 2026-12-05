@@ -70,6 +70,10 @@ func _build_ui() -> void:
 	root.add_child(credit)
 	info = _label(root, Control.PRESET_TOP_WIDE, 18)
 	counts = _label(root, Control.PRESET_TOP_WIDE, 58)
+	for l in [info, counts]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.offset_left = 24
+	counts.add_theme_font_size_override("font_size", 20)
 	counts.modulate = Color(1, 0.85, 0.6, 0.85)
 	side_box = HBoxContainer.new()
 	side_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
