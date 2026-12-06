@@ -1,6 +1,7 @@
 extends Node
 func _ready() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
+	main.intro_enabled = false
 	add_child(main)
 	# auto-play the human seat so the table has tiles
 	for i in 60:

@@ -18,3 +18,6 @@ jobs:
           timeout 180 godot --headless res://tests/test.tscn 2>&1 | tee test.log
           grep -q "RESULT fails=0" test.log
           ! grep -E "SCRIPT ERROR|Parse Error" test.log
+          timeout 120 godot --headless res://tests/intro.tscn 2>&1 | tee intro.log
+          grep -q "RESULT fails=0" intro.log
+          ! grep -E "SCRIPT ERROR|Parse Error" intro.log

@@ -35,6 +35,14 @@ var round_ended := false
 var judging := false               # an accusation is being shown
 var cafe: Node3D
 var sounds := {}
+var intro_enabled := true   # tests switch this off
+var intro_active := false
+var intro_done := false
+var cam_tween: Tween
+var ui_layer: CanvasLayer
+var intro_layer: CanvasLayer
+var intro_root: Control
+var deal_anim := false
 var busy := false          # camera is showing the player's move
 const SEAT_POS := Vector3(0, 1.43, 1.02)
 const TOP_POS := Vector3(0, 1.62, 0.36)
@@ -56,7 +64,7 @@ func _ready() -> void:
 	clack.stream = _make_clack()
 	add_child(clack)
 	# recorded sounds are picked up from res://audio/ when present
-	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong"]:
+	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair"]:
 		var path := "res://audio/%s.mp3" % n
 		if ResourceLoader.exists(path):
 			var a := AudioStreamPlayer.new()
@@ -64,13 +72,17 @@ func _ready() -> void:
 			add_child(a)
 			sounds[n] = a
 	_build_ui()
-	new_game()
+	if intro_enabled:
+		_intro()
+	else:
+		new_game()
 
 func _aim() -> void:
 	cam.rotation = Vector3(-0.52 + look.y, look.x, 0)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
+	ui_layer = layer
 	add_child(layer)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -168,7 +180,6 @@ func new_game() -> void:
 	selected = Vector2i(-1, -1)
 	again.visible = false
 	side_box.visible = false
-	_show_hand()
 	_play_sound("haj_start")
 	_next_turn()
 
@@ -190,6 +201,15 @@ func _show_hand() -> void:
 		# stand upright (long axis vertical), face tilted to the camera
 		n.basis = Basis(Vector3.RIGHT, 0.85) * Basis(Vector3.UP, -PI / 2)
 		hand_nodes[t] = n
+		if deal_anim:
+			var rest := n.position
+			n.scale = Vector3.ZERO
+			n.position = rest + Vector3(0, 0.14, -0.1)
+			var tw := n.create_tween().set_parallel()
+			tw.tween_callback(_tick).set_delay(0.12 * i)
+			tw.tween_property(n, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.12 * i)
+			tw.tween_property(n, "position", rest, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(0.12 * i)
+	deal_anim = false
 
 func _status(msg: String) -> void:
 	info.text = msg
@@ -444,6 +464,10 @@ func _place(t: Vector2i, side: int, player: int) -> void:
 	tw.tween_property(n, "position", target, 0.11).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await person.slam(spot, _bang)
 
+func _tick() -> void:
+	clack.pitch_scale = randf_range(1.25, 1.6)
+	clack.play()
+
 func _bang() -> void:
 	if sounds.has("slam"):
 		_play_sound("slam")
@@ -456,6 +480,10 @@ func _play_sound(n: String) -> void:
 		sounds[n].play()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if intro_active:
+		if event is InputEventMouseButton and event.pressed:
+			_skip_intro()
+		return
 	if busy:
 		return
 	# touch is delivered as emulated mouse events too
@@ -523,3 +551,150 @@ func _make_clack() -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = data
 	return w
+
+# ---------------------------------------------------------------- intro
+
+func _build_intro_ui() -> void:
+	intro_layer = CanvasLayer.new()
+	intro_layer.layer = 5
+	add_child(intro_layer)
+	intro_root = Control.new()
+	intro_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	intro_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var theme := Theme.new()
+	theme.default_font = FONT
+	intro_root.theme = theme
+	intro_layer.add_child(intro_root)
+	# cinema bars
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color.BLACK
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.set_anchor_and_offset(SIDE_LEFT, 0.0, 0.0)
+		bar.set_anchor_and_offset(SIDE_RIGHT, 1.0, 0.0)
+		bar.set_anchor_and_offset(SIDE_TOP, 0.0 if top else 0.9, 0.0)
+		bar.set_anchor_and_offset(SIDE_BOTTOM, 0.1 if top else 1.0, 0.0)
+		intro_root.add_child(bar)
+	var box := VBoxContainer.new()
+	box.name = "title"
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.modulate.a = 0.0
+	intro_root.add_child(box)
+	for line in [["خانة وغش", 96, Color(1.0, 0.86, 0.55)], ["DIRTY DOMINO", 34, Color(0.92, 0.9, 0.85)]]:
+		var l := Label.new()
+		l.text = line[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", line[1])
+		l.add_theme_color_override("font_color", line[2])
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 12)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(l)
+	var skip := Button.new()
+	skip.text = "تخطّي ⏭"
+	skip.add_theme_font_size_override("font_size", 22)
+	skip.custom_minimum_size = Vector2(150, 54)
+	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
+	skip.pressed.connect(_skip_intro)
+	intro_root.add_child(skip)
+
+## False when the intro was skipped meanwhile.
+func _beat(time: float) -> bool:
+	await get_tree().create_timer(time).timeout
+	return intro_active
+
+func _intro() -> void:
+	intro_active = true
+	busy = true
+	ui_layer.visible = false
+	cafe.prepare_entries()
+	cafe.door_closed_now()
+	_build_intro_ui()
+	var shot_a := Transform3D(Basis.IDENTITY, Vector3(1.6, 1.8, 2.5)).looking_at(Vector3(-0.8, 1.0, -0.9))
+	var shot_b := Transform3D(Basis.IDENTITY, Vector3(1.0, 1.65, 2.0)).looking_at(Vector3(-0.7, 0.95, -0.8))
+	cam.global_transform = shot_a
+	cam_tween = create_tween()
+	cam_tween.tween_method(func(k: float): cam.global_transform = shot_a.interpolate_with(shot_b, k), 0.0, 1.0, 14.0)
+	# title card
+	var title := intro_root.get_node("title")
+	var tt := create_tween()
+	tt.tween_interval(0.3)
+	tt.tween_property(title, "modulate:a", 1.0, 0.9)
+	tt.tween_interval(1.8)
+	tt.tween_property(title, "modulate:a", 0.0, 0.9)
+	if not await _beat(1.9):
+		return
+	cafe.open_door()
+	_play_sound("door")
+	if not await _beat(1.1):
+		return
+	_enter(1)
+	if not await _beat(1.6):
+		return
+	_enter(2)
+	if not await _beat(1.5):
+		return
+	_enter(3)
+	if not await _beat(2.6):
+		return
+	cafe.close_door()
+	_play_sound("door")
+	while not (cafe.players[1].seated and cafe.players[2].seated and cafe.players[3].seated):
+		if not await _beat(0.1):
+			return
+	if not await _beat(0.5):
+		return
+	# settle into our own seat
+	cam_tween.kill()
+	var from := cam.global_transform
+	var to := Transform3D(Basis.from_euler(Vector3(-0.52, 0, 0)), SEAT_POS)
+	cam_tween = create_tween()
+	cam_tween.tween_method(func(k: float): cam.global_transform = from.interpolate_with(to, k), 0.0, 1.0, 2.2) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await cam_tween.finished
+	if not intro_active:
+		return
+	_finish_intro()
+
+func _enter(seat: int) -> void:
+	var p = cafe.players[seat]
+	if not p.footstep.is_connected(_on_step):
+		p.footstep.connect(_on_step)
+		p.sat.connect(_on_sat)
+	p.enter()
+
+func _on_step() -> void:
+	if sounds.has("step"):
+		sounds["step"].pitch_scale = randf_range(0.9, 1.1)
+		sounds["step"].volume_db = -9.0
+		sounds["step"].play()
+
+func _on_sat() -> void:
+	_play_sound("chair")
+
+func _skip_intro() -> void:
+	if not intro_active:
+		return
+	if cam_tween:
+		cam_tween.kill()
+	for p in [1, 2, 3]:
+		cafe.players[p].sit_now()
+	cafe.door_closed_now()
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(-0.52, 0, 0)), SEAT_POS)
+	_finish_intro()
+
+func _finish_intro() -> void:
+	if intro_done:
+		return
+	intro_done = true
+	intro_active = false
+	ui_layer.visible = true
+	var layer := intro_layer
+	var tw := create_tween()
+	tw.tween_property(intro_root, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
+	deal_anim = true
+	new_game()

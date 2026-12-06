@@ -9,7 +9,11 @@ const MUFTAH := preload("res://assets/people/player_muftah.glb")
 const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 
+const DOOR := Vector3(-2.25, 0, -1.4)   # where players step in from
+
 var players := {}   # seat index -> Person
+var door_pivot: Node3D
+var door_light: OmniLight3D
 
 func _ready() -> void:
 	var env := Environment.new()
@@ -30,7 +34,35 @@ func _ready() -> void:
 
 	box(Vector3(5, 0.1, 5), Vector3(0, -0.05, 0), floor_mat)
 	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, -2.2), wall)
-	box(Vector3(0.1, 3, 5), Vector3(-2.4, 1.5, 0), wall)
+	# left wall with a doorway at z = -1.4
+	box(Vector3(0.1, 3, 0.65), Vector3(-2.4, 1.5, -2.175), wall)
+	box(Vector3(0.1, 3, 3.45), Vector3(-2.4, 1.5, 0.775), wall)
+	box(Vector3(0.1, 0.9, 0.9), Vector3(-2.4, 2.55, -1.4), wall)
+	box(Vector3(0.14, 2.1, 0.07), Vector3(-2.4, 1.05, -1.885), dark)
+	box(Vector3(0.14, 2.1, 0.07), Vector3(-2.4, 1.05, -0.915), dark)
+	box(Vector3(0.14, 0.07, 0.97), Vector3(-2.4, 2.135, -1.4), dark)
+	var night := _plain(Color(0.03, 0.05, 0.1), 1.0)
+	night.emission_enabled = true
+	night.emission = Color(0.05, 0.08, 0.17)
+	box(Vector3(0.05, 3, 2.4), Vector3(-3.1, 1.5, -1.4), night)
+	box(Vector3(1.4, 0.1, 1.4), Vector3(-3.1, -0.05, -1.4), _plain(Color(0.08, 0.08, 0.1), 0.9))
+	door_light = OmniLight3D.new()
+	door_light.position = Vector3(-2.95, 1.5, -1.4)
+	door_light.omni_range = 3.4
+	door_light.light_color = Color(0.7, 0.82, 1.0)
+	door_light.light_energy = 0.0
+	door_light.light_specular = 0.1
+	add_child(door_light)
+	door_pivot = Node3D.new()
+	door_pivot.position = Vector3(-2.38, 0, -1.85)
+	add_child(door_pivot)
+	var leaf := BoxMesh.new()
+	leaf.size = Vector3(0.045, 2.07, 0.88)
+	_mesh(leaf, dark, Vector3(0, 1.035, 0.44), door_pivot)
+	var knob := SphereMesh.new()
+	knob.radius = 0.03
+	knob.height = 0.06
+	_mesh(knob, _plain(Color(0.7, 0.55, 0.2), 0.3, 0.9), Vector3(0.045, 1.0, 0.8), door_pivot)
 	box(Vector3(0.1, 3, 5), Vector3(2.4, 1.5, 0), wall)
 	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, -2.13), dark)
 
@@ -64,9 +96,12 @@ func _ready() -> void:
 		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
 	# Opponents: right, across, left
-	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035))
-	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68))
-	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03))
+	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035),
+		[DOOR, Vector3(-1.75, 0, -1.55), Vector3(1.7, 0, -1.55), Vector3(1.7, 0, -0.6)], -0.6)
+	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68),
+		[DOOR, Vector3(-1.7, 0, -1.3), Vector3(-0.6, 0, -1.3)], -0.6)
+	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03),
+		[DOOR, Vector3(-1.8, 0, -1.0)], 0.6)
 	# our own arms
 	var me := Person.new()
 	me.first_person = true
@@ -106,24 +141,39 @@ func _ready() -> void:
 	fill.light_specular = 0.1
 	add_child(fill)
 
-func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color) -> Node3D:
+func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Array, side: float) -> Node3D:
+	# the chair stays put when the player walks in, so it is not their child
+	var chair: Node3D = CHAIR.instantiate()
+	chair.position = pos + Vector3(0, 0, -0.08).rotated(Vector3.UP, yaw)
+	chair.rotation.y = yaw
+	add_child(chair)
 	var root := Person.new()
 	root.position = pos
 	root.rotation.y = yaw
-	var chair: Node3D = CHAIR.instantiate()
-	chair.position = Vector3(0, 0, -0.08)
-	root.add_child(chair)
+	root.entry = entry
+	root.side_x = side
 	root.setup(scene, cap)
 	add_child(root)
-	# soft face light so the players are readable in the dark cafe
-	var face := OmniLight3D.new()
-	face.position = pos * 0.55 + Vector3(0, 1.45, 0)
-	face.omni_range = 1.1
-	face.light_energy = 0.35
-	face.light_color = Color(1.0, 0.82, 0.62)
-	face.light_specular = 0.1
-	add_child(face)
 	return root
+
+## Everyone but us starts outside, hidden, ready to walk in.
+func prepare_entries() -> void:
+	for p in [1, 2, 3]:
+		players[p].prepare_entry()
+
+func open_door(time := 1.3) -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(door_pivot, "rotation:y", 1.75, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(door_light, "light_energy", 1.0, time * 1.5)
+
+func close_door(time := 1.0) -> void:
+	var tw := create_tween().set_parallel()
+	tw.tween_property(door_pivot, "rotation:y", 0.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(door_light, "light_energy", 0.0, time)
+
+func door_closed_now() -> void:
+	door_pivot.rotation.y = 0.0
+	door_light.light_energy = 0.0
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

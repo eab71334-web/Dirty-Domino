@@ -22,6 +22,26 @@ var _tween: Tween
 var _action := 0
 var cap_color := Color(0.05, 0.05, 0.06)
 
+## Entering the cafe: walk from the door, stand beside the chair, sit down.
+signal footstep
+signal sat
+const LIST := ["upperleg01L", "upperleg01R", "lowerleg01L", "lowerleg01R", "footL", "footR",
+	"spine03", "neck01", "upperarm01L", "upperarm01R", "lowerarm01L", "lowerarm01R", "wristL", "wristR"]
+const SPEED := 1.05      # metres per second
+const STRIDE := 0.7      # metres per step
+const LEG := 0.846
+var seated := true
+var entry: Array = []    # world points, door first, ending before the chair
+var side_x := -0.6       # which side of the chair they step in from (local x)
+var _stand := {}
+var _sit := {}
+var _sit_off := Vector3.ZERO
+var _sit_head := Quaternion.IDENTITY
+var _walk_head := Quaternion.IDENTITY
+var _phase := 0.0
+var _last_step := 0
+var _glow: OmniLight3D
+
 func setup(scene: PackedScene, cap: Color) -> void:
 	cap_color = cap
 	model = scene.instantiate()
@@ -31,6 +51,7 @@ func setup(scene: PackedScene, cap: Color) -> void:
 
 func _ready() -> void:
 	_dress()
+	_stand = _grab()
 	for s in ["L", "R"]:
 		var side := 1.0 if _pos("upperleg01" + s).x > 0 else -1.0
 		_aim("upperleg01" + s, "lowerleg01" + s, Vector3(side * 0.16, 0.02, 1.0))
@@ -48,6 +69,8 @@ func _ready() -> void:
 		_rest[s] = Vector3(side * 0.17, 0.775, 0.31)
 		_pole[s] = Vector3(side * 0.8, -0.5, -0.3)
 		_solve(_rest[s], s)
+	_sit = _grab()
+	_sit_off = model.position
 	head = _bone("head")
 	if head < 0:
 		return
@@ -57,8 +80,18 @@ func _ready() -> void:
 		return
 	_wear_cap()
 	# the standing model looks a bit upward: tip the chin down toward the table
+	_walk_head = Quaternion(Vector3.RIGHT, 0.1) * skel.get_bone_pose_rotation(head)
 	head_base = Quaternion(Vector3.RIGHT, 0.34) * skel.get_bone_pose_rotation(head)
+	_sit_head = head_base
 	skel.set_bone_pose_rotation(head, head_base)
+	# soft face light so the player is readable in the dark cafe (follows them in)
+	_glow = OmniLight3D.new()
+	_glow.position = Vector3(0, 1.85, 0.45)
+	_glow.omni_range = 1.1
+	_glow.light_energy = 0.35
+	_glow.light_color = Color(1.0, 0.82, 0.62)
+	_glow.light_specular = 0.1
+	model.add_child(_glow)
 
 ## Soft felt cap (shanna / taqiya), fitted to the top of the skull.
 func _wear_cap() -> void:
@@ -209,3 +242,141 @@ func _dress() -> void:
 			m.roughness = 0.58 if is_skin else 0.95
 			m.uv1_scale = Vector3.ONE * (3.0 if is_skin else 7.0)
 			mi.set_surface_override_material(i, m)
+
+# ---------------------------------------------------------------- entering
+
+func _grab() -> Dictionary:
+	var d := {}
+	for n in LIST:
+		d[_bone(n)] = skel.get_bone_pose_rotation(_bone(n))
+	return d
+
+func _apply(from: Dictionary, to: Dictionary, k: float) -> void:
+	for b in to:
+		var q: Quaternion = from[b]
+		skel.set_bone_pose_rotation(b, q.slerp(to[b], k))
+
+## Same as _aim, but the direction is given in the walker's own frame.
+func _aimm(bone: String, child: String, dir: Vector3) -> void:
+	_aim(bone, child, model.basis * dir)
+
+## Stand at the door, hidden, ready to walk in.
+func prepare_entry() -> void:
+	_action += 1
+	seated = false
+	visible = false
+	_apply(_stand, _stand, 0.0)
+	head_base = _walk_head
+	if _glow:
+		_glow.light_energy = 0.8
+	var flat: Vector3 = entry[1] - entry[0]
+	model.rotation.y = atan2(flat.x, flat.z) - rotation.y
+	_place(entry[0], 0.0)
+
+func _place(world: Vector3, drop: float) -> void:
+	model.position = to_local(world) + Vector3(0, -drop, 0)
+
+## Leg, arm and body swing for one frame of the walk cycle. Returns how far
+## the hips sink as the legs spread.
+func _walk() -> float:
+	var spread := 0.0
+	for s in ["L", "R"]:
+		var side := 1.0 if s == "L" else -1.0
+		var ph := _phase + (0.0 if s == "L" else PI)
+		var a := sin(ph) * 0.4
+		var flex := maxf(0.0, cos(ph)) * 0.8
+		spread = maxf(spread, absf(a))
+		_aimm("upperleg01" + s, "lowerleg01" + s, Vector3(side * 0.06, -cos(a), sin(a)))
+		_aimm("lowerleg01" + s, "foot" + s, Vector3(side * 0.03, -cos(a - flex), sin(a - flex)))
+		skel.set_bone_pose_rotation(_bone("foot" + s), Quaternion(Vector3.RIGHT, a - flex))
+		# arms swing against the legs, elbows a little bent
+		var c := -sin(ph) * 0.5
+		var e := 0.25 + maxf(c, 0.0) * 0.6
+		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -cos(c), sin(c)))
+		_aimm("lowerarm01" + s, "wrist" + s, Vector3(side * 0.05, -cos(c + e), sin(c + e)))
+	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.035, 1.0, 0.05))
+	return LEG * (1.0 - cos(spread))
+
+## Runs fn(k) with k easing 0 -> 1 over `time`. False if something took over.
+func _run(time: float, mine: int, fn: Callable) -> bool:
+	var t := 0.0
+	while t < time:
+		await get_tree().process_frame
+		if mine != _action:
+			return false
+		t += minf(get_process_delta_time(), 0.1)
+		fn.call(smoothstep(0.0, 1.0, t / time))
+	fn.call(1.0)
+	return true
+
+## Walk the whole way in and sit down. Returns when seated (or interrupted).
+func enter() -> void:
+	_action += 1
+	var mine := _action
+	var pts: Array = entry.duplicate()
+	var spot := to_global(Vector3(side_x, 0, -0.07))
+	pts.append(spot)
+	visible = true
+	var wp: Vector3 = pts[0]
+	for i in range(1, pts.size()):
+		var to: Vector3 = pts[i]
+		var flat := Vector3(to.x - wp.x, 0, to.z - wp.z)
+		if flat.length() < 0.001:
+			continue
+		var want := atan2(flat.x, flat.z) - rotation.y
+		while true:
+			await get_tree().process_frame
+			if mine != _action:
+				return
+			var dt := minf(get_process_delta_time(), 0.1)
+			var diff := absf(angle_difference(model.rotation.y, want))
+			model.rotation.y = lerp_angle(model.rotation.y, want, minf(dt * 9.0, 1.0))
+			var left := Vector3(to.x - wp.x, 0, to.z - wp.z).length()
+			var step := minf(SPEED * dt * clampf(1.25 - diff, 0.15, 1.0), left)
+			wp += flat.normalized() * step
+			_phase += step * PI / STRIDE
+			var n := int(floorf(_phase / PI))
+			if n != _last_step:
+				_last_step = n
+				footstep.emit()
+			_place(wp, _walk())
+			if left - step < 0.002:
+				break
+	# stop and face the table
+	var from := _grab()
+	var yaw0 := model.rotation.y
+	var pos0 := model.position
+	var stand_pos := to_local(spot)
+	var ok: bool = await _run(0.4, mine, func(k: float):
+		_apply(from, _stand, k)
+		model.rotation.y = lerp_angle(yaw0, 0.0, k)
+		model.position = pos0.lerp(stand_pos, k))
+	if not ok:
+		return
+	await get_tree().create_timer(0.15).timeout
+	if mine != _action:
+		return
+	# slide in beside the chair and sit
+	sat.emit()
+	ok = await _run(0.9, mine, func(k: float):
+		_apply(_stand, _sit, k)
+		var p := stand_pos.lerp(_sit_off, k)
+		p.y = lerpf(stand_pos.y, _sit_off.y, pow(k, 1.4))
+		model.position = p
+		head_base = _walk_head.slerp(_sit_head, k)
+		if _glow:
+			_glow.light_energy = lerpf(0.8, 0.35, k))
+	if ok:
+		sit_now()
+
+## Jump straight to the finished seated pose.
+func sit_now() -> void:
+	_action += 1
+	_apply(_sit, _sit, 0.0)
+	model.rotation.y = 0.0
+	model.position = _sit_off
+	head_base = _sit_head
+	if _glow:
+		_glow.light_energy = 0.35
+	visible = true
+	seated = true

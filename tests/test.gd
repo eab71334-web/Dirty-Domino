@@ -24,6 +24,7 @@ func _ready() -> void:
 		if not r.over or total != 7 * r.active() or r.out[maxi(r.winner, 0)] and r.winner >= 0:
 			fails += 1
 	var main = load("res://scenes/main.tscn").instantiate()
+	main.intro_enabled = false
 	add_child(main)
 	await get_tree().create_timer(6.0).timeout
 	if main.rules.hands.size() != 4:
