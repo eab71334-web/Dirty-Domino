@@ -1,43 +1,102 @@
 extends Node3D
-## Old night cafe built in code: table, hanging lamp, tea, three placeholder players.
+## Old Libyan night cafe built in code: table, bar with owner, decor, ambience,
+## background customers and the players' seats.
 
 const TABLE_Y := 0.75
 const Person := preload("res://scripts/person.gd")
+const FONT := preload("res://fonts/DejaVuSans-Bold.ttf")
 const SALEM := preload("res://assets/people/player_salem.glb")
 const HAJ := preload("res://assets/people/player_haj.glb")
 const MUFTAH := preload("res://assets/people/player_muftah.glb")
 const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
+const FLOOR_T := preload("res://assets/tex/floor_tile.jpg")
+const WALL_T := preload("res://assets/tex/wall_plaster.jpg")
+const RUG_T := preload("res://assets/tex/rug.jpg")
+const POSTERS := [
+	preload("res://assets/tex/poster_palm.jpg"),
+	preload("res://assets/tex/poster_sea.jpg"),
+	preload("res://assets/tex/poster_calendar.jpg"),
+]
 
 const DOOR := Vector3(-2.25, 0, -1.4)   # where players step in from
+const BACK_Z := -3.25                   # inner face of the back wall
+const HOME := Vector3(1.4, 0, -2.6)     # owner's spot behind the counter
+## where each seat's drink is put down (table coordinates)
+const CUP_SPOT := {0: Vector3(0.5, 0, 0.55), 1: Vector3(0.66, 0, -0.1),
+	2: Vector3(-0.45, 0, -0.58), 3: Vector3(-0.68, 0, 0.05)}
+
+signal delivered(seat: int, kind: String)
 
 var players := {}   # seat index -> Person
 var door_pivot: Node3D
 var door_light: OmniLight3D
+var owner_npc: Node3D
+var cups := {}      # seat -> drink node on the table
+var fan: Node3D
+var clock_min: Node3D
+var clock_hour: Node3D
+var clock_sec: Node3D
+var spot: SpotLight3D
+var bulbs: Array = []
+var _t := 0.0
+var _last_sec := -1
 
 func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.015, 0.012, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.35, 0.3, 0.4)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_color = Color(0.4, 0.34, 0.42)
+	env.ambient_light_energy = 0.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	_room()
+	_table()
+	_bar()
+	_decor()
+	_lights()
+	_people()
 
-	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
+func _process(delta: float) -> void:
+	_t += delta
+	if fan:
+		fan.rotation.y += delta * 1.6
+	if spot:
+		spot.light_energy = 0.8 + sin(_t * 9.0) * 0.01 + sin(_t * 23.0) * 0.008
+	for i in bulbs.size():
+		bulbs[i].emission_energy_multiplier = 1.7 + 0.5 * sin(_t * 1.8 + i * 1.7)
+	var now := Time.get_time_dict_from_system()
+	if clock_sec and now.second != _last_sec:
+		_last_sec = now.second
+		clock_sec.rotation.z = -TAU * now.second / 60.0
+		clock_min.rotation.z = -TAU * (now.minute + now.second / 60.0) / 60.0
+		clock_hour.rotation.z = -TAU * ((now.hour % 12) + now.minute / 60.0) / 12.0
+
+# ------------------------------------------------------------------ room
+
+func _room() -> void:
+	var plaster := _textured(WALL_T, 0.55, Color(0.78, 0.74, 0.68), 0.95)
+	var paint := _plain(Color(0.07, 0.16, 0.14), 0.8)
 	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
-	var floor_mat := _wood(Color(0.06, 0.045, 0.035), Color(0.15, 0.11, 0.08), 0.8)
-	var wall := _wood(Color(0.12, 0.17, 0.15), Color(0.22, 0.27, 0.23), 0.95)
-
-	box(Vector3(5, 0.1, 5), Vector3(0, -0.05, 0), floor_mat)
-	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, -2.2), wall)
+	var tiles := _textured(FLOOR_T, 1.25, Color(0.85, 0.82, 0.78), 0.55)
+	box(Vector3(5, 0.1, 5.8), Vector3(0, -0.05, -0.4), tiles)
+	box(Vector3(5, 0.1, 5.8), Vector3(0, 3.05, -0.4), _plain(Color(0.09, 0.08, 0.07), 1.0))
+	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, BACK_Z - 0.05), plaster)
+	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, BACK_Z + 0.02), paint)
+	box(Vector3(5, 0.04, 0.06), Vector3(0, 0.9, BACK_Z + 0.03), dark)
+	# right wall
+	box(Vector3(0.1, 3, 5.8), Vector3(2.4, 1.5, -0.4), plaster)
+	box(Vector3(0.04, 0.9, 5.7), Vector3(2.33, 0.45, -0.4), paint)
+	box(Vector3(0.06, 0.04, 5.7), Vector3(2.32, 0.9, -0.4), dark)
 	# left wall with a doorway at z = -1.4
-	box(Vector3(0.1, 3, 0.65), Vector3(-2.4, 1.5, -2.175), wall)
-	box(Vector3(0.1, 3, 3.45), Vector3(-2.4, 1.5, 0.775), wall)
-	box(Vector3(0.1, 0.9, 0.9), Vector3(-2.4, 2.55, -1.4), wall)
+	box(Vector3(0.1, 3, 1.4), Vector3(-2.4, 1.5, -2.55), plaster)
+	box(Vector3(0.1, 3, 3.45), Vector3(-2.4, 1.5, 0.775), plaster)
+	box(Vector3(0.1, 0.9, 0.9), Vector3(-2.4, 2.55, -1.4), plaster)
+	box(Vector3(0.04, 0.9, 1.4), Vector3(-2.33, 0.45, -2.55), paint)
+	box(Vector3(0.04, 0.9, 3.45), Vector3(-2.33, 0.45, 0.775), paint)
 	box(Vector3(0.14, 2.1, 0.07), Vector3(-2.4, 1.05, -1.885), dark)
 	box(Vector3(0.14, 2.1, 0.07), Vector3(-2.4, 1.05, -0.915), dark)
 	box(Vector3(0.14, 0.07, 0.97), Vector3(-2.4, 2.135, -1.4), dark)
@@ -63,56 +122,252 @@ func _ready() -> void:
 	knob.radius = 0.03
 	knob.height = 0.06
 	_mesh(knob, _plain(Color(0.7, 0.55, 0.2), 0.3, 0.9), Vector3(0.045, 1.0, 0.8), door_pivot)
-	box(Vector3(0.1, 3, 5), Vector3(2.4, 1.5, 0), wall)
-	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, -2.13), dark)
+	# rug under the table
+	var rug := _plain(Color(0.8, 0.75, 0.72), 1.0)
+	rug.albedo_texture = RUG_T
+	box(Vector3(1.7, 0.012, 2.55), Vector3(0, 0.006, 0.0), rug)
 
-	# Table: "Domino's Table" by Jorgemorillo (CC BY 4.0), see CREDITS.md.
+func _table() -> void:
+	# "Domino's Table" by Jorgemorillo (CC BY 4.0), see CREDITS.md.
 	# Model felt is at y=0.984 and its feet at y=-1; squash it to TABLE_Y.
 	var table: Node3D = TABLE.instantiate()
 	var sy := TABLE_Y / 1.984
 	table.scale = Vector3(1.0, sy, 1.0)
 	table.position.y = TABLE_Y - 0.984 * sy
 	add_child(table)
+	var tea := _glass(Color(0.55, 0.2, 0.03, 0.85))
+	for p in [Vector3(-0.6, 0, 0.4), Vector3(0.6, 0, -0.4), Vector3(-0.58, 0, -0.42), Vector3(0.62, 0, 0.38)]:
+		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.009, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6))
+		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
 
-	# Shelf with bottles and a window with night light
-	box(Vector3(1.6, 0.04, 0.22), Vector3(-1.0, 1.35, -2.05), dark)
+# ------------------------------------------------------------------ bar
+
+func _bar() -> void:
+	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
+	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
+	var top := _wood(Color(0.16, 0.09, 0.045), Color(0.34, 0.2, 0.1), 0.3)
+	var brass := _plain(Color(0.78, 0.6, 0.25), 0.35, 0.5)
+	var chrome := _plain(Color(0.78, 0.8, 0.82), 0.3, 0.5)
+	var cx := 1.375
+	# front counter
+	box(Vector3(1.85, 1.0, 0.5), Vector3(cx, 0.5, -2.1), wood)
+	box(Vector3(1.95, 0.05, 0.62), Vector3(cx, 1.025, -2.1), top)
+	for i in 4:
+		box(Vector3(0.38, 0.66, 0.02), Vector3(0.7 + i * 0.46, 0.5, -1.84), dark)
+	cylinder(0.025, 0.025, 1.85, Vector3(cx, 0.12, -1.8), brass).rotation.z = PI / 2
+	# back unit and shelves
+	box(Vector3(2.0, 0.95, 0.36), Vector3(1.4, 0.475, -3.06), wood)
+	box(Vector3(2.0, 0.04, 0.38), Vector3(1.4, 0.96, -3.06), top)
+	for y in [1.5, 1.9]:
+		box(Vector3(2.0, 0.04, 0.24), Vector3(1.4, y, -3.12), dark)
+	var cup_mat := _plain(Color(0.88, 0.86, 0.8), 0.3)
+	for i in 10:
+		var x := 0.55 + i * 0.19
+		cylinder(0.035, 0.026, 0.05, Vector3(x, 1.545, -3.12), cup_mat)
+		if i % 2 == 0:
+			cylinder(0.07, 0.07, 0.012, Vector3(x, 1.945, -3.12), cup_mat)
+		else:
+			cylinder(0.032, 0.026, 0.07, Vector3(x, 1.955, -3.12), _glass(Color(0.75, 0.8, 0.85, 0.4)))
+	# espresso machine
+	var mx := 0.95
+	box(Vector3(0.62, 0.34, 0.42), Vector3(mx, 1.14, -3.06), chrome)
+	cylinder(0.14, 0.14, 0.5, Vector3(mx, 1.4, -3.06), chrome).rotation.z = PI / 2
+	box(Vector3(0.62, 0.04, 0.3), Vector3(mx, 0.99, -2.92), _plain(Color(0.1, 0.1, 0.1), 0.6))
+	for gx in [-0.17, 0.17]:
+		cylinder(0.04, 0.04, 0.05, Vector3(mx + gx, 1.0 + 0.1, -2.82), _plain(Color(0.05, 0.05, 0.05), 0.5))
+		cylinder(0.024, 0.024, 0.07, Vector3(mx + gx, 1.1, -2.78), cup_mat)
+	var gauge := _plain(Color(0.95, 0.93, 0.85), 0.4)
+	gauge.emission_enabled = true
+	gauge.emission = Color(0.3, 0.28, 0.22)
+	var g := cylinder(0.035, 0.035, 0.01, Vector3(mx, 1.2, -2.848), gauge)
+	g.rotation.x = PI / 2
+	var lamp := _plain(Color(1, 0.1, 0.05), 0.5)
+	lamp.emission_enabled = true
+	lamp.emission = Color(1.0, 0.15, 0.05)
+	lamp.emission_energy_multiplier = 2.0
+	sphere(0.012, Vector3(mx + 0.2, 1.24, -2.848), lamp)
+	var wand := cylinder(0.008, 0.008, 0.22, Vector3(mx + 0.33, 1.06, -2.86), chrome)
+	wand.rotation.z = -0.25
+	_steam(Vector3(mx + 0.37, 0.97, -2.86), 0.7, 10)
+	# tea kettles on the counter
+	for i in 3:
+		var kx := 1.65 + i * 0.22
+		cylinder(0.075, 0.095, 0.17, Vector3(kx, 1.135, -2.1), brass)
+		cylinder(0.05, 0.075, 0.03, Vector3(kx, 1.24, -2.1), brass)
+		sphere(0.02, Vector3(kx, 1.27, -2.1), brass)
+		var spout := cylinder(0.012, 0.02, 0.12, Vector3(kx + 0.1, 1.17, -2.1), brass)
+		spout.rotation.z = -0.9
+	box(Vector3(0.75, 0.04, 0.3), Vector3(1.88, 1.06, -2.1), _plain(Color(0.08, 0.08, 0.08), 0.6))
+	_steam(Vector3(1.99, 1.38, -2.1), 0.8, 8)
+	# tray of tea glasses, sugar, old register
+	var glass := _glass(Color(0.6, 0.25, 0.04, 0.8))
+	cylinder(0.14, 0.14, 0.012, Vector3(0.95, 1.056, -2.05), chrome)
+	for i in 6:
+		var a := TAU * i / 6.0
+		cylinder(0.026, 0.02, 0.06, Vector3(0.95 + cos(a) * 0.07, 1.09, -2.05 + sin(a) * 0.07), glass)
+	cylinder(0.05, 0.05, 0.1, Vector3(0.62, 1.1, -2.2), _glass(Color(0.85, 0.85, 0.85, 0.5)))
+	box(Vector3(0.28, 0.16, 0.24), Vector3(2.12, 1.13, -2.28), _plain(Color(0.12, 0.1, 0.08), 0.5))
+	box(Vector3(0.24, 0.1, 0.02), Vector3(2.12, 1.25, -2.17), _plain(Color(0.6, 0.55, 0.4), 0.4, 0.4))
+	# radio on the back unit
+	var rm := _plain(Color(0.2, 0.1, 0.05), 0.6)
+	box(Vector3(0.3, 0.18, 0.12), Vector3(0.52, 1.07, -3.05), rm)
+	var dial := _plain(Color(1.0, 0.7, 0.3), 0.6)
+	dial.emission_enabled = true
+	dial.emission = Color(1.0, 0.65, 0.25)
+	dial.emission_energy_multiplier = 1.5
+	box(Vector3(0.14, 0.04, 0.005), Vector3(0.58, 1.09, -2.987), dial)
+	cylinder(0.05, 0.05, 0.005, Vector3(0.46, 1.06, -2.987), _plain(Color(0.05, 0.04, 0.03), 0.9)).rotation.x = PI / 2
+	cylinder(0.003, 0.003, 0.25, Vector3(0.62, 1.28, -3.05), chrome).rotation.z = -0.5
+	# trash bin with a few paper balls
+	cylinder(0.12, 0.1, 0.34, Vector3(0.1, 0.17, -2.95), _plain(Color(0.12, 0.12, 0.13), 0.8))
+	for p in [Vector3(0.0, 0.03, -2.75), Vector3(0.28, 0.03, -2.84), Vector3(-0.1, 0.03, -2.6)]:
+		sphere(0.035, p, _plain(Color(0.8, 0.78, 0.72), 1.0))
+	# the owner
+	owner_npc = Person.new()
+	owner_npc.standing = true
+	owner_npc.cloth_tint = Color(0.85, 0.78, 0.62)
+	owner_npc.position = HOME
+	owner_npc.setup(MUFTAH, Color(0.85, 0.82, 0.74))
+	add_child(owner_npc)
+	# signs
+	var sign_l := _sign("مقهى الأصحاب", Vector3(1.4, 2.45, BACK_Z + 0.03), 0.0, 120, Color(1.0, 0.8, 0.45))
+	sign_l.outline_modulate = Color(0.25, 0.08, 0.02)
+	var board := _plain(Color(0.04, 0.1, 0.08), 0.9)
+	box(Vector3(0.05, 0.78, 0.6), Vector3(2.32, 1.75, -2.6), dark)
+	box(Vector3(0.03, 0.7, 0.52), Vector3(2.3, 1.75, -2.6), board)
+	_sign("القائمة\n————\nقهوة   ٢\nشاي   ١\nعصير  ٣", Vector3(2.275, 1.75, -2.6), -PI / 2, 40, Color(0.92, 0.92, 0.86))
+
+# ------------------------------------------------------------------ decor
+
+func _decor() -> void:
+	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
+	# bottle shelf and the window with curtains (back-left)
+	box(Vector3(1.6, 0.04, 0.22), Vector3(-1.0, 1.1, BACK_Z + 0.12), dark)
 	for i in 8:
 		var colors := [Color(0.25, 0.1, 0.03), Color(0.05, 0.2, 0.1), Color(0.3, 0.2, 0.05)]
-		cylinder(0.04, 0.045, 0.2 + 0.04 * (i % 3), Vector3(-1.65 + i * 0.19, 1.48, -2.05), _plain(colors[i % 3], 0.15))
+		cylinder(0.04, 0.045, 0.2 + 0.04 * (i % 3), Vector3(-1.65 + i * 0.19, 1.23, BACK_Z + 0.12), _plain(colors[i % 3], 0.15))
 	var glass := _plain(Color(0.04, 0.07, 0.16), 0.1)
 	glass.emission_enabled = true
 	glass.emission = Color(0.03, 0.06, 0.15)
-	box(Vector3(0.9, 0.8, 0.02), Vector3(1.1, 1.55, -2.14), glass)
-	for x in [0.65, 1.1, 1.55]:
-		box(Vector3(0.035, 0.84, 0.03), Vector3(x, 1.55, -2.12), dark)
-	for y in [1.15, 1.55, 1.95]:
-		box(Vector3(0.94, 0.035, 0.03), Vector3(1.1, y, -2.12), dark)
+	var wy := 2.0
+	box(Vector3(0.9, 0.8, 0.02), Vector3(-1.0, wy, BACK_Z + 0.01), glass)
+	for x in [-1.45, -1.0, -0.55]:
+		box(Vector3(0.035, 0.84, 0.03), Vector3(x, wy, BACK_Z + 0.03), dark)
+	for y in [wy - 0.4, wy, wy + 0.4]:
+		box(Vector3(0.94, 0.035, 0.03), Vector3(-1.0, y, BACK_Z + 0.03), dark)
+	var cloth := _plain(Color(0.35, 0.07, 0.08), 1.0)
+	box(Vector3(0.26, 1.0, 0.05), Vector3(-1.62, wy - 0.05, BACK_Z + 0.07), cloth)
+	box(Vector3(0.26, 1.0, 0.05), Vector3(-0.38, wy - 0.05, BACK_Z + 0.07), cloth)
+	box(Vector3(1.3, 0.03, 0.03), Vector3(-1.0, wy + 0.5, BACK_Z + 0.08), dark)
+	# framed posters
+	_poster(POSTERS[0], Vector3(-2.31, 1.6, -2.6), PI / 2)
+	_poster(POSTERS[1], Vector3(2.31, 1.6, -1.5), -PI / 2)
+	_poster(POSTERS[2], Vector3(0.0, 1.65, BACK_Z + 0.03), 0.0)
+	# wall clock (shows the real time)
+	var face := _plain(Color(0.9, 0.88, 0.8), 0.5)
+	var rim := _plain(Color(0.7, 0.55, 0.22), 0.35, 0.6)
+	var cy := 2.55
+	var ring := cylinder(0.2, 0.2, 0.03, Vector3(-0.0, cy, BACK_Z + 0.04), rim)
+	ring.rotation.x = PI / 2
+	var disc := cylinder(0.17, 0.17, 0.036, Vector3(0.0, cy, BACK_Z + 0.04), face)
+	disc.rotation.x = PI / 2
+	for h in 12:
+		var a := TAU * h / 12.0
+		box(Vector3(0.012, 0.03, 0.004), Vector3(sin(a) * 0.14, cy + cos(a) * 0.14, BACK_Z + 0.06), _plain(Color(0.1, 0.1, 0.1), 0.6)).rotation.z = -a
+	clock_hour = _hand(0.1, 0.014, cy, Color(0.08, 0.08, 0.08))
+	clock_min = _hand(0.145, 0.01, cy, Color(0.08, 0.08, 0.08))
+	clock_sec = _hand(0.15, 0.004, cy, Color(0.7, 0.1, 0.05))
+	# ceiling fan
+	fan = Node3D.new()
+	fan.position = Vector3(-1.3, 2.88, -1.7)
+	add_child(fan)
+	cylinder(0.01, 0.01, 0.14, Vector3(-1.3, 2.97, -1.7), dark)
+	var bl := _plain(Color(0.2, 0.1, 0.05), 0.6)
+	cylinder(0.07, 0.07, 0.07, Vector3.ZERO, dark).reparent(fan, false)
+	for i in 4:
+		var blade := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.5, 0.012, 0.11)
+		blade.mesh = bm
+		blade.material_override = bl
+		blade.position = Vector3(cos(TAU * i / 4) * 0.34, -0.02, sin(TAU * i / 4) * 0.34)
+		blade.rotation.y = -TAU * i / 4
+		fan.add_child(blade)
+	# string lights over the bar
+	var wire := _plain(Color(0.05, 0.05, 0.05), 0.8)
+	var prev := Vector3.ZERO
+	for i in 21:
+		var u := i / 20.0
+		var x := lerpf(-2.2, 2.2, u)
+		var p := Vector3(x, 2.72 - 0.28 * (1.0 - pow(2.0 * u - 1.0, 2.0)), BACK_Z + 0.35)
+		if i > 0:
+			_rod(prev, p, 0.004, wire)
+		prev = p
+		if i % 2 == 1:
+			var colors := [Color(1.0, 0.75, 0.35), Color(1.0, 0.45, 0.3), Color(0.9, 0.9, 0.5), Color(0.5, 0.8, 1.0)]
+			var m := _plain(colors[(i / 2) % 4], 0.4)
+			m.emission_enabled = true
+			m.emission = colors[(i / 2) % 4]
+			m.emission_energy_multiplier = 1.8
+			bulbs.append(m)
+			sphere(0.03, p + Vector3(0, -0.03, 0), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# plant in the corner
+	cylinder(0.14, 0.1, 0.26, Vector3(-2.05, 0.13, -3.0), _plain(Color(0.45, 0.2, 0.1), 0.9))
+	var leaf := _plain(Color(0.08, 0.25, 0.08), 0.9)
+	for i in 7:
+		var a := TAU * i / 7.0
+		sphere(0.13, Vector3(-2.05 + cos(a) * 0.11, 0.5 + (i % 3) * 0.13, -3.0 + sin(a) * 0.11), leaf)
+	# dust drifting in the lamp light
+	var dust := CPUParticles3D.new()
+	var dm := SphereMesh.new()
+	dm.radius = 0.004
+	dm.height = 0.008
+	dm.radial_segments = 4
+	dm.rings = 2
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.albedo_color = Color(1.0, 0.9, 0.7, 0.55)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.material = dmat
+	dust.mesh = dm
+	dust.amount = 36
+	dust.lifetime = 10.0
+	dust.preprocess = 10.0
+	dust.position = Vector3(0, 1.35, 0)
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(0.9, 0.55, 0.9)
+	dust.direction = Vector3(0.3, 0.2, 0.2)
+	dust.spread = 180.0
+	dust.initial_velocity_min = 0.008
+	dust.initial_velocity_max = 0.03
+	dust.gravity = Vector3.ZERO
+	add_child(dust)
 
-	# Tea glasses
-	var tea := _plain(Color(0.55, 0.2, 0.03, 0.85), 0.05)
-	tea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for p in [Vector3(-0.6, 0, 0.4), Vector3(0.6, 0, -0.4), Vector3(-0.58, 0, -0.42), Vector3(0.62, 0, 0.38)]:
-		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.009, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.9))
-		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
+func _hand(length: float, width: float, cy: float, col: Color) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = Vector3(0, cy, BACK_Z + 0.062)
+	add_child(pivot)
+	var m := BoxMesh.new()
+	m.size = Vector3(width, length, 0.004)
+	_mesh(m, _plain(col, 0.6), Vector3(0, length / 2 - 0.01, 0), pivot)
+	return pivot
 
-	# Opponents: right, across, left
-	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035),
-		[DOOR, Vector3(-1.75, 0, -1.55), Vector3(1.7, 0, -1.55), Vector3(1.7, 0, -0.6)], -0.6)
-	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68),
-		[DOOR, Vector3(-1.7, 0, -1.3), Vector3(-0.6, 0, -1.3)], -0.6)
-	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03),
-		[DOOR, Vector3(-1.8, 0, -1.0)], 0.6)
-	# our own arms
-	var me := Person.new()
-	me.first_person = true
-	me.position = Vector3(0, 0, 1.04)
-	me.rotation.y = PI
-	me.setup(SALEM, Color.BLACK)
-	add_child(me)
-	players[0] = me
+func _poster(tex: Texture2D, pos: Vector3, yaw: float) -> void:
+	var frame := _wood(Color(0.07, 0.04, 0.02), Color(0.2, 0.12, 0.06), 0.5)
+	var f := box(Vector3(0.5, 0.72, 0.04), pos, frame)
+	f.rotation.y = yaw
+	var m := _plain(Color(0.9, 0.88, 0.85), 0.8)
+	m.albedo_texture = tex
+	var q := QuadMesh.new()
+	q.size = Vector2(0.42, 0.64)
+	var mi := _mesh(q, m, pos + Vector3(0, 0, 0), self)
+	mi.rotation.y = yaw
+	mi.position += Vector3(sin(yaw), 0, cos(yaw)) * 0.022
 
-	# Hanging lamp
-	cylinder(0.004, 0.004, 1.0, Vector3(0, 2.32, 0), dark)
+# ------------------------------------------------------------------ lights
+
+func _lights() -> void:
+	cylinder(0.004, 0.004, 1.0, Vector3(0, 2.52, 0), _plain(Color(0.05, 0.05, 0.05), 0.8))
 	var shade := _plain(Color(0.08, 0.2, 0.14), 0.4, 0.5)
 	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var cone := cylinder(0.06, 0.22, 0.14, Vector3(0, 1.78, 0), shade)
@@ -123,7 +378,7 @@ func _ready() -> void:
 	bulb.emission = Color(1, 0.75, 0.4)
 	bulb.emission_energy_multiplier = 3.0
 	cylinder(0.035, 0.035, 0.05, Vector3(0, 1.74, 0), bulb).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var spot := SpotLight3D.new()
+	spot = SpotLight3D.new()
 	spot.position = Vector3(0, 1.72, 0)
 	spot.rotation.x = -PI / 2
 	spot.spot_range = 3.0
@@ -140,8 +395,52 @@ func _ready() -> void:
 	fill.light_energy = 0.2
 	fill.light_specular = 0.1
 	add_child(fill)
+	# warm pools over the bar and the back corner
+	for p in [Vector3(1.1, 2.1, -2.6), Vector3(1.9, 2.1, -2.6), Vector3(-1.3, 2.1, -2.4)]:
+		var o := OmniLight3D.new()
+		o.position = p
+		o.omni_range = 1.9
+		o.light_color = Color(1.0, 0.72, 0.42)
+		o.light_energy = 0.45
+		o.light_specular = 0.1
+		add_child(o)
+		var lamp := _plain(Color(1, 0.8, 0.5), 0.5)
+		lamp.emission_enabled = true
+		lamp.emission = Color(1, 0.72, 0.4)
+		sphere(0.05, p + Vector3(0, 0.12, 0), lamp).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cylinder(0.003, 0.003, 0.6, p + Vector3(0, 0.45, 0), _plain(Color(0.05, 0.05, 0.05), 0.8))
 
-func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Array, side: float) -> Node3D:
+# ------------------------------------------------------------------ people
+
+func _people() -> void:
+	# Opponents: right, across, left
+	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, SALEM, Color(0.03, 0.03, 0.035),
+		[DOOR, Vector3(-1.75, 0, -1.55), Vector3(1.7, 0, -1.55), Vector3(1.7, 0, -0.6)], -0.6)
+	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68),
+		[DOOR, Vector3(-1.7, 0, -1.3), Vector3(-0.6, 0, -1.3)], -0.6)
+	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, MUFTAH, Color(0.22, 0.025, 0.03),
+		[DOOR, Vector3(-1.8, 0, -1.0)], 0.6)
+	# our own arms
+	var me := Person.new()
+	me.first_person = true
+	me.position = Vector3(0, 0, 1.04)
+	me.rotation.y = PI
+	me.setup(SALEM, Color.BLACK)
+	add_child(me)
+	players[0] = me
+	# two regulars at their own little table, back-left
+	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
+	cylinder(0.42, 0.42, 0.04, Vector3(-1.3, 0.74, -2.3), wood)
+	cylinder(0.04, 0.04, 0.72, Vector3(-1.3, 0.36, -2.3), _plain(Color(0.08, 0.08, 0.08), 0.5, 0.4))
+	cylinder(0.2, 0.2, 0.03, Vector3(-1.3, 0.015, -2.3), _plain(Color(0.08, 0.08, 0.08), 0.5, 0.4))
+	var tea := _glass(Color(0.55, 0.2, 0.03, 0.85))
+	cylinder(0.026, 0.02, 0.065, Vector3(-1.1, 0.796, -2.2), tea)
+	cylinder(0.026, 0.02, 0.065, Vector3(-1.5, 0.796, -2.4), tea)
+	cylinder(0.05, 0.04, 0.02, Vector3(-1.3, 0.77, -2.3), _plain(Color(0.2, 0.2, 0.2), 0.5))   # ashtray
+	_person(Vector3(-0.58, 0, -2.3), -PI / 2, SALEM, Color(0.33, 0.28, 0.2), [], 0.0, Color(0.8, 0.75, 0.6))
+	_person(Vector3(-2.02, 0, -2.3), PI / 2, MUFTAH, Color(0.08, 0.08, 0.1), [], 0.0, Color(0.7, 0.8, 0.85))
+
+func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Array, side: float, tint := Color.WHITE) -> Node3D:
 	# the chair stays put when the player walks in, so it is not their child
 	var chair: Node3D = CHAIR.instantiate()
 	chair.position = pos + Vector3(0, 0, -0.08).rotated(Vector3.UP, yaw)
@@ -152,6 +451,7 @@ func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Ar
 	root.rotation.y = yaw
 	root.entry = entry
 	root.side_x = side
+	root.cloth_tint = tint
 	root.setup(scene, cap)
 	add_child(root)
 	return root
@@ -175,6 +475,147 @@ func door_closed_now() -> void:
 	door_pivot.rotation.y = 0.0
 	door_light.light_energy = 0.0
 
+# ------------------------------------------------------------------ drinks
+
+## kind: "tea", "coffee" or "juice". Origin is the base of the glass or cup.
+func make_drink(kind: String) -> Node3D:
+	var d := Node3D.new()
+	var saucer := _plain(Color(0.85, 0.83, 0.78), 0.3)
+	match kind:
+		"coffee":
+			_mesh(_cyl(0.045, 0.045, 0.008), saucer, Vector3(0, 0.004, 0), d)
+			_mesh(_cyl(0.032, 0.022, 0.05), saucer, Vector3(0, 0.033, 0), d)
+			_mesh(_cyl(0.028, 0.028, 0.002), _plain(Color(0.1, 0.05, 0.02), 0.2), Vector3(0, 0.057, 0), d)
+		"juice":
+			_mesh(_cyl(0.03, 0.026, 0.1), _glass(Color(0.95, 0.5, 0.05, 0.75)), Vector3(0, 0.05, 0), d)
+			_mesh(_cyl(0.004, 0.004, 0.13), _plain(Color(0.9, 0.2, 0.2), 0.5), Vector3(0.012, 0.07, 0), d)
+		_:
+			_mesh(_cyl(0.045, 0.045, 0.006), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6), Vector3(0, 0.003, 0), d)
+			_mesh(_cyl(0.026, 0.02, 0.065), _glass(Color(0.55, 0.2, 0.03, 0.85)), Vector3(0, 0.038, 0), d)
+	if kind != "juice":
+		d.add_child(_steam_node(Vector3(0, 0.07, 0), 0.4, 6))
+	return d
+
+func place_cup(seat: int, drink: Node3D) -> void:
+	if cups.has(seat) and is_instance_valid(cups[seat]):
+		cups[seat].queue_free()
+	cups[seat] = drink
+
+func clear_cups() -> void:
+	for s in cups:
+		if is_instance_valid(cups[s]):
+			cups[s].queue_free()
+	cups = {}
+
+func _slide(k: float, drink: Node3D, from: Vector3, to: Vector3) -> void:
+	drink.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * 0.1, 0)
+
+func _route(seat: int) -> Array:
+	var pts: Array = [HOME, Vector3(0.12, 0, -2.6), Vector3(0.12, 0, -1.55)]
+	match seat:
+		1:
+			pts += [Vector3(1.7, 0, -1.55), Vector3(1.7, 0, -0.6), Vector3(1.09, 0, -0.6)]
+		2:
+			pts += [Vector3(-0.6, 0, -1.55), Vector3(-0.6, 0, -0.97)]
+		3:
+			pts += [Vector3(-1.7, 0, -1.55), Vector3(-1.8, 0, -1.0), Vector3(-1.09, 0, -0.6)]
+		_:
+			pts += [Vector3(1.7, 0, -1.55), Vector3(1.7, 0, 1.0), Vector3(0.85, 0, 1.0)]
+	return pts
+
+## The owner carries a drink to `seat`, sets it down and goes back.
+func serve(seat: int, kind: String) -> void:
+	var w: Node3D = owner_npc
+	if w.busy:
+		return
+	var route := _route(seat)
+	var drink := make_drink(kind)
+	w.put_tray(true)
+	w.tray.add_child(drink)
+	drink.position = Vector3(0, 0.006, 0)
+	var spot_at: Vector3 = route.back()
+	var yaw := atan2(-spot_at.x, -spot_at.z)
+	if not await w.walk_route(route, yaw):
+		return
+	await w.pose_serve(true)
+	var cup := CUP_SPOT[seat] as Vector3
+	var to := Vector3(cup.x, TABLE_Y, cup.z)
+	drink.reparent(self)
+	var from := drink.global_position
+	var tw := create_tween()
+	tw.tween_method(_slide.bind(drink, from, to), 0.0, 1.0, 0.45)
+	await tw.finished
+	drink.global_position = to
+	place_cup(seat, drink)
+	delivered.emit(seat, kind)
+	await w.pose_serve(false)
+	route.reverse()
+	await w.walk_route(route, 0.0)
+	w.put_tray(false)
+
+# ------------------------------------------------------------------ helpers
+
+func _steam_node(pos: Vector3, size: float, amount: int) -> CPUParticles3D:
+	var puff := SphereMesh.new()
+	puff.radius = 0.03 * size
+	puff.height = 0.06 * size
+	puff.radial_segments = 6
+	puff.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = Color(1, 1, 1, 1)
+	puff.material = mat
+	var fx := CPUParticles3D.new()
+	fx.mesh = puff
+	fx.amount = amount
+	fx.lifetime = 2.2
+	fx.preprocess = 2.2
+	fx.position = pos
+	fx.direction = Vector3.UP
+	fx.spread = 14.0
+	fx.initial_velocity_min = 0.06
+	fx.initial_velocity_max = 0.12
+	fx.gravity = Vector3(0, 0.02, 0)
+	fx.scale_amount_min = 0.8
+	fx.scale_amount_max = 1.6
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0)])
+	fx.color_ramp = ramp
+	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return fx
+
+func _steam(pos: Vector3, size: float, amount: int) -> void:
+	add_child(_steam_node(pos, size, amount))
+
+func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = top
+	m.bottom_radius = bottom
+	m.height = h
+	return m
+
+func _rod(a: Vector3, b: Vector3, radius: float, mat: Material) -> void:
+	var mi := _mesh(_cyl(radius, radius, a.distance_to(b)), mat, (a + b) / 2.0, self)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized()))
+
+func _sign(text: String, pos: Vector3, yaw: float, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = FONT
+	l.font_size = size
+	l.pixel_size = 0.0035
+	l.modulate = col
+	l.outline_size = 6
+	l.position = pos
+	l.rotation.y = yaw
+	l.double_sided = false
+	add_child(l)
+	return l
+
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -189,10 +630,14 @@ func box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	return _mesh(m, mat, pos, self)
 
 func cylinder(top: float, bottom: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var m := CylinderMesh.new()
-	m.top_radius = top
-	m.bottom_radius = bottom
-	m.height = h
+	return _mesh(_cyl(top, bottom, h), mat, pos, self)
+
+func sphere(r: float, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0
+	m.radial_segments = 12
+	m.rings = 6
 	return _mesh(m, mat, pos, self)
 
 func _plain(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
@@ -200,6 +645,18 @@ func _plain(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 	m.albedo_color = c
 	m.roughness = rough
 	m.metallic = metal
+	return m
+
+func _glass(c: Color) -> StandardMaterial3D:
+	var m := _plain(c, 0.05)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func _textured(tex: Texture2D, per_metre: float, tint: Color, rough: float) -> StandardMaterial3D:
+	var m := _plain(tint, rough)
+	m.albedo_texture = tex
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * per_metre
 	return m
 
 func _wood(a: Color, b: Color, rough: float) -> StandardMaterial3D:

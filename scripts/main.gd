@@ -43,6 +43,12 @@ var ui_layer: CanvasLayer
 var intro_layer: CanvasLayer
 var intro_root: Control
 var deal_anim := false
+var ordered := false           # one drink per round
+var shield := false            # coffee: a wrong accusation costs nothing
+var orders: Array = []         # waiting for the owner: {seat, kind, gid}
+var serving := false
+var current_order := {}
+var menu_box: VBoxContainer
 var busy := false          # camera is showing the player's move
 const SEAT_POS := Vector3(0, 1.43, 1.02)
 const TOP_POS := Vector3(0, 1.62, 0.36)
@@ -64,13 +70,18 @@ func _ready() -> void:
 	clack.stream = _make_clack()
 	add_child(clack)
 	# recorded sounds are picked up from res://audio/ when present
-	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair"]:
+	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair", "cup", "ambience"]:
 		var path := "res://audio/%s.mp3" % n
 		if ResourceLoader.exists(path):
 			var a := AudioStreamPlayer.new()
 			a.stream = load(path)
 			add_child(a)
 			sounds[n] = a
+	if sounds.has("ambience"):
+		sounds["ambience"].stream.loop = true
+		sounds["ambience"].volume_db = -14.0
+		sounds["ambience"].play()
+	cafe.delivered.connect(_on_delivered)
 	_build_ui()
 	if intro_enabled:
 		_intro()
@@ -123,7 +134,18 @@ func _build_ui() -> void:
 	cheat_box.offset_bottom = -16
 	root.add_child(cheat_box)
 	_button(cheat_box, "خبّي حجرة", _toggle_hide).custom_minimum_size = Vector2(170, 70)
-	_button(cheat_box, "اتّهم!", func(): accuse_box.visible = not accuse_box.visible).custom_minimum_size = Vector2(130, 70)
+	_button(cheat_box, "اتّهم!", _toggle_accuse).custom_minimum_size = Vector2(130, 70)
+	_button(cheat_box, "☕ اطلب", _toggle_menu).custom_minimum_size = Vector2(150, 70)
+	menu_box = VBoxContainer.new()
+	menu_box.add_theme_constant_override("separation", 10)
+	menu_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	menu_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	menu_box.visible = false
+	root.add_child(menu_box)
+	for item in [["coffee", "☕ قهوة — تحميك من اتهام غلط"], ["tea", "🍵 شاي — يهدّي فتيلك"], ["juice", "🧃 عصير — يقولك كم غشاش"]]:
+		var b := _button(menu_box, item[1], _order.bind(item[0]))
+		b.custom_minimum_size = Vector2(520, 70)
 	accuse_box = HBoxContainer.new()
 	accuse_box.add_theme_constant_override("separation", 18)
 	accuse_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -167,6 +189,14 @@ func new_game() -> void:
 		for p in cafe.players:
 			cafe.players[p].visible = true
 	cheated = [false, false, false, false]
+	ordered = false
+	shield = false
+	orders.clear()
+	cafe.clear_cups()
+	menu_box.visible = false
+	for q in [1, 2, 3]:
+		if randf() < 0.45:
+			_ai_order(q, game_id)
 	hide_mode = false
 	judging = false
 	round_ended = false
@@ -323,6 +353,18 @@ func accuse(by: int, who: int) -> void:
 	if id != game_id:
 		return
 	var right: bool = cheated[who]
+	if not right and by == 0 and shield:
+		shield = false
+		_play_sound("wrong")
+		_status("غلط! بس القهوة حمتك من العقوبة")
+		await get_tree().create_timer(1.6).timeout
+		if id != game_id:
+			return
+		judging = false
+		_show_hand()
+		if rules.over:
+			_end_round()
+		return
 	var punished := who if right else by
 	var msg := ("صح! %s كان يغش" if right else "غلط! %s بريء") % NAMES[who]
 	if right:
@@ -702,3 +744,61 @@ func _finish_intro() -> void:
 	tw.tween_callback(layer.queue_free)
 	deal_anim = true
 	new_game()
+
+# ---------------------------------------------------------------- drinks
+
+func _toggle_accuse() -> void:
+	menu_box.visible = false
+	accuse_box.visible = not accuse_box.visible
+
+func _toggle_menu() -> void:
+	accuse_box.visible = false
+	menu_box.visible = not menu_box.visible
+
+func _order(kind: String) -> void:
+	menu_box.visible = false
+	if ordered or judging or rules.over or rules.out[0]:
+		_status("طلبت مرة في هذي الجولة" if ordered else "مش وقته")
+		return
+	ordered = true
+	orders.append({"seat": 0, "kind": kind, "gid": game_id})
+	_status("طلبت %s... الصاحب جايك" % {"coffee": "قهوة", "tea": "شاي", "juice": "عصير"}[kind])
+	_pump_orders()
+
+func _ai_order(p: int, id: int) -> void:
+	await get_tree().create_timer(randf_range(6.0, 25.0)).timeout
+	if id != game_id or rules.out[p] or intro_active:
+		return
+	orders.append({"seat": p, "kind": ["tea", "coffee", "juice"].pick_random(), "gid": id})
+	_pump_orders()
+
+func _pump_orders() -> void:
+	if serving or orders.is_empty():
+		return
+	serving = true
+	current_order = orders.pop_front()
+	if not rules.out[current_order.seat]:
+		await cafe.serve(current_order.seat, current_order.kind)
+	serving = false
+	_pump_orders()
+
+func _on_delivered(seat: int, kind: String) -> void:
+	_play_sound("cup")
+	if seat != 0 or current_order.get("gid", -1) != game_id:
+		return
+	match kind:
+		"coffee":
+			shield = true
+			_status("القهوة وصلت — لو اتّهمت غلط ما تتعاقبش")
+		"tea":
+			if fuse[0] > 0:
+				fuse[0] -= 1
+				_status("الشاي هدّى فتيلك")
+			else:
+				_status("شاي زين، وفتيلك بعيد أصلاً")
+		"juice":
+			var n := 0
+			for q in 4:
+				if cheated[q] and not rules.out[q] and q != 0:
+					n += 1
+			_status("العصير فتّح عينك: فيه %d غشاش على الطاولة" % n if n > 0 else "العصير بارد: ما فيه غشاش حاليًا")

@@ -58,5 +58,17 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	if done[0] != 1:
 		fails += 1
+	# ordering a drink: the owner walks over and the tea lowers our fuse
+	main.rules.out = [false, false, false, false]
+	main.new_game()
+	main.fuse = [1, 0, 0, 0]
+	main._order("tea")
+	for i in 450:
+		await get_tree().create_timer(0.1).timeout
+		if main.cafe.cups.has(0):
+			break
+	await get_tree().create_timer(0.3).timeout
+	if not main.cafe.cups.has(0) or main.fuse[0] != 0:
+		fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)

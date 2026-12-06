@@ -41,6 +41,12 @@ var _walk_head := Quaternion.IDENTITY
 var _phase := 0.0
 var _last_step := 0
 var _glow: OmniLight3D
+var standing := false       # staff: stays on their feet (owner / waiter)
+var cloth_tint := Color.WHITE
+var carrying := false      # waiter holding a tray
+var tray: Node3D
+var busy := false          # walking or serving: idle animation stays off
+var home_yaw := 0.0
 
 func setup(scene: PackedScene, cap: Color) -> void:
 	cap_color = cap
@@ -52,6 +58,9 @@ func setup(scene: PackedScene, cap: Color) -> void:
 func _ready() -> void:
 	_dress()
 	_stand = _grab()
+	if standing:
+		_ready_standing()
+		return
 	for s in ["L", "R"]:
 		var side := 1.0 if _pos("upperleg01" + s).x > 0 else -1.0
 		_aim("upperleg01" + s, "lowerleg01" + s, Vector3(side * 0.16, 0.02, 1.0))
@@ -122,6 +131,8 @@ func _wear_cap() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if standing and not busy:
+		_idle_bar()
 	if head >= 0:
 		var turn := Quaternion(Vector3.UP, sin(clock * 0.45) * 0.22 + sin(clock * 1.3) * 0.04)
 		skel.set_bone_pose_rotation(head, turn * head_base)
@@ -235,6 +246,8 @@ func _dress() -> void:
 				continue
 			var m := src.duplicate() as BaseMaterial3D
 			var is_skin := i == 0
+			if not is_skin:
+				m.albedo_color = src.albedo_color * cloth_tint
 			m.albedo_texture = SKIN_C if is_skin else CLOTH_C
 			m.normal_enabled = true
 			m.normal_texture = SKIN_N if is_skin else CLOTH_N
@@ -289,6 +302,10 @@ func _walk() -> float:
 		_aimm("upperleg01" + s, "lowerleg01" + s, Vector3(side * 0.06, -cos(a), sin(a)))
 		_aimm("lowerleg01" + s, "foot" + s, Vector3(side * 0.03, -cos(a - flex), sin(a - flex)))
 		skel.set_bone_pose_rotation(_bone("foot" + s), Quaternion(Vector3.RIGHT, a - flex))
+		if carrying:
+			_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -0.9, 0.12))
+			_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.15, 0.02, 1.0))
+			continue
 		# arms swing against the legs, elbows a little bent
 		var c := -sin(ph) * 0.5
 		var e := 0.25 + maxf(c, 0.0) * 0.6
@@ -296,6 +313,125 @@ func _walk() -> float:
 		_aimm("lowerarm01" + s, "wrist" + s, Vector3(side * 0.05, -cos(c + e), sin(c + e)))
 	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.035, 1.0, 0.05))
 	return LEG * (1.0 - cos(spread))
+
+## Walk through world points (first one is where we already are).
+func _walk_pts(pts: Array, mine: int) -> bool:
+	var wp: Vector3 = pts[0]
+	for i in range(1, pts.size()):
+		var to: Vector3 = pts[i]
+		var flat := Vector3(to.x - wp.x, 0, to.z - wp.z)
+		if flat.length() < 0.001:
+			continue
+		var want := atan2(flat.x, flat.z) - rotation.y
+		while true:
+			await get_tree().process_frame
+			if mine != _action:
+				return false
+			var dt := minf(get_process_delta_time(), 0.1)
+			var diff := absf(angle_difference(model.rotation.y, want))
+			model.rotation.y = lerp_angle(model.rotation.y, want, minf(dt * 9.0, 1.0))
+			var left := Vector3(to.x - wp.x, 0, to.z - wp.z).length()
+			var step := minf(SPEED * dt * clampf(1.25 - diff, 0.15, 1.0), left)
+			wp += flat.normalized() * step
+			_phase += step * PI / STRIDE
+			var n := int(floorf(_phase / PI))
+			if n != _last_step:
+				_last_step = n
+				footstep.emit()
+			_place(wp, _walk())
+			if left - step < 0.002:
+				break
+	return true
+
+## Slow down, turn to `yaw` (world) and stand still.
+func settle(yaw: float, mine: int) -> bool:
+	var from := _grab()
+	var yaw0 := model.rotation.y
+	var want := yaw - rotation.y
+	return await _run(0.35, mine, func(k: float):
+		_apply(from, _stand, k)
+		model.rotation.y = lerp_angle(yaw0, want, k))
+
+## Staff: walk a route, stop facing `yaw`. True if it was not interrupted.
+func walk_route(pts: Array, yaw: float) -> bool:
+	_action += 1
+	var mine := _action
+	busy = true
+	visible = true
+	_place(pts[0], 0.0)
+	var first := Vector3(pts[1].x - pts[0].x, 0, pts[1].z - pts[0].z)
+	model.rotation.y = atan2(first.x, first.z) - rotation.y
+	var ok: bool = await _walk_pts(pts, mine)
+	if ok:
+		ok = await settle(yaw, mine)
+	if ok:
+		busy = false
+	return ok
+
+## Arms reach out to put something down (on) or come back (off).
+func pose_serve(on: bool) -> void:
+	_action += 1
+	var mine := _action
+	busy = true
+	await _run(0.35, mine, func(k: float): serve_pose(k if on else 1.0 - k))
+
+func put_tray(on: bool) -> void:
+	carrying = on
+	if tray:
+		tray.visible = on
+
+func _ready_standing() -> void:
+	_sit = _stand
+	_sit_off = model.position
+	head = _bone("head")
+	_make_tray()
+	_wear_cap()
+	_walk_head = Quaternion(Vector3.RIGHT, 0.08) * skel.get_bone_pose_rotation(head)
+	head_base = _walk_head
+	_sit_head = head_base
+	skel.set_bone_pose_rotation(head, head_base)
+	_glow = OmniLight3D.new()
+	_glow.position = Vector3(0, 1.75, 0.5)
+	_glow.omni_range = 1.4
+	_glow.light_energy = 0.5
+	_glow.light_color = Color(1.0, 0.82, 0.62)
+	_glow.light_specular = 0.1
+	model.add_child(_glow)
+
+func _make_tray() -> void:
+	tray = Node3D.new()
+	tray.position = Vector3(0, 1.1, 0.34)
+	tray.visible = false
+	model.add_child(tray)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.15
+	disc.bottom_radius = 0.14
+	disc.height = 0.012
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.72, 0.62, 0.35)
+	mat.metallic = 0.6
+	mat.roughness = 0.35
+	var mi := MeshInstance3D.new()
+	mi.mesh = disc
+	mi.material_override = mat
+	tray.add_child(mi)
+
+## Owner behind the counter: wipes a glass while waiting for orders.
+func _idle_bar() -> void:
+	var t := clock * 1.7
+	for s in ["L", "R"]:
+		var side := 1.0 if s == "L" else -1.0
+		var wipe := sin(t + (0.0 if s == "L" else 1.6)) * 0.12
+		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.12, -0.85, 0.3 + wipe))
+		_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.35, 0.1 + wipe * 0.6, 0.95))
+	_aimm("spine03", "neck01", Vector3(sin(clock * 0.5) * 0.02, 1.0, 0.1))
+
+## Arms out in front, setting something down on the table.
+func serve_pose(k: float) -> void:
+	for s in ["L", "R"]:
+		var side := 1.0 if s == "L" else -1.0
+		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -0.8 + 0.5 * k, 0.4 + 0.3 * k))
+		_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.12, -0.15 * k, 1.0))
 
 ## Runs fn(k) with k easing 0 -> 1 over `time`. False if something took over.
 func _run(time: float, mine: int, fn: Callable) -> bool:
@@ -317,31 +453,8 @@ func enter() -> void:
 	var spot := to_global(Vector3(side_x, 0, -0.07))
 	pts.append(spot)
 	visible = true
-	var wp: Vector3 = pts[0]
-	for i in range(1, pts.size()):
-		var to: Vector3 = pts[i]
-		var flat := Vector3(to.x - wp.x, 0, to.z - wp.z)
-		if flat.length() < 0.001:
-			continue
-		var want := atan2(flat.x, flat.z) - rotation.y
-		while true:
-			await get_tree().process_frame
-			if mine != _action:
-				return
-			var dt := minf(get_process_delta_time(), 0.1)
-			var diff := absf(angle_difference(model.rotation.y, want))
-			model.rotation.y = lerp_angle(model.rotation.y, want, minf(dt * 9.0, 1.0))
-			var left := Vector3(to.x - wp.x, 0, to.z - wp.z).length()
-			var step := minf(SPEED * dt * clampf(1.25 - diff, 0.15, 1.0), left)
-			wp += flat.normalized() * step
-			_phase += step * PI / STRIDE
-			var n := int(floorf(_phase / PI))
-			if n != _last_step:
-				_last_step = n
-				footstep.emit()
-			_place(wp, _walk())
-			if left - step < 0.002:
-				break
+	if not await _walk_pts(pts, mine):
+		return
 	# stop and face the table
 	var from := _grab()
 	var yaw0 := model.rotation.y
