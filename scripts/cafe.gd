@@ -480,21 +480,86 @@ func door_closed_now() -> void:
 ## kind: "tea", "coffee" or "juice". Origin is the base of the glass or cup.
 func make_drink(kind: String) -> Node3D:
 	var d := Node3D.new()
-	var saucer := _plain(Color(0.85, 0.83, 0.78), 0.3)
+	var china := _plain(Color(0.92, 0.9, 0.84), 0.25)
+	china.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var gold := _plain(Color(0.85, 0.65, 0.25), 0.3, 0.6)
+	var saucer := _lathe([Vector2(0, 0.002), Vector2(0.034, 0.002), Vector2(0.058, 0.012), Vector2(0.06, 0.014), Vector2(0.056, 0.014), Vector2(0.032, 0.007), Vector2(0, 0.007)])
 	match kind:
 		"coffee":
-			_mesh(_cyl(0.045, 0.045, 0.008), saucer, Vector3(0, 0.004, 0), d)
-			_mesh(_cyl(0.032, 0.022, 0.05), saucer, Vector3(0, 0.033, 0), d)
-			_mesh(_cyl(0.028, 0.028, 0.002), _plain(Color(0.1, 0.05, 0.02), 0.2), Vector3(0, 0.057, 0), d)
+			_mesh(saucer, china, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.018, 0.008), Vector2(0.026, 0.02), Vector2(0.032, 0.046), Vector2(0.034, 0.052),
+				Vector2(0.031, 0.052), Vector2(0.029, 0.046), Vector2(0.021, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
+			var coffee := _plain(Color(0.2, 0.09, 0.035), 0.15)
+			_mesh(_lathe([Vector2(0, 0.043), Vector2(0.029, 0.043)]), coffee, Vector3.ZERO, d)
+			var crema := _plain(Color(0.55, 0.32, 0.15), 0.4)
+			_mesh(_lathe([Vector2(0, 0.0435), Vector2(0.015, 0.0435)]), crema, Vector3.ZERO, d)
+			var handle := TorusMesh.new()
+			handle.inner_radius = 0.009
+			handle.outer_radius = 0.019
+			handle.rings = 12
+			handle.ring_segments = 6
+			var h := _mesh(handle, china, Vector3(0.038, 0.03, 0), d)
+			h.rotation.x = PI / 2
 		"juice":
-			_mesh(_cyl(0.03, 0.026, 0.1), _glass(Color(0.95, 0.5, 0.05, 0.75)), Vector3(0, 0.05, 0), d)
-			_mesh(_cyl(0.004, 0.004, 0.13), _plain(Color(0.9, 0.2, 0.2), 0.5), Vector3(0.012, 0.07, 0), d)
+			var glass := _glass(Color(0.85, 0.92, 1.0, 0.28))
+			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_mesh(_lathe([Vector2(0, 0.0), Vector2(0.022, 0.0), Vector2(0.026, 0.02), Vector2(0.03, 0.11), Vector2(0.0285, 0.11),
+				Vector2(0.0245, 0.02), Vector2(0, 0.012)]), glass, Vector3.ZERO, d)
+			var juice := _plain(Color(1.0, 0.55, 0.06, 0.85), 0.2)
+			juice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			juice.emission_enabled = true
+			juice.emission = Color(0.9, 0.35, 0.02)
+			juice.emission_energy_multiplier = 0.35
+			_mesh(_lathe([Vector2(0, 0.013), Vector2(0.0225, 0.02), Vector2(0.027, 0.095), Vector2(0, 0.095)]), juice, Vector3.ZERO, d)
+			var ice := _glass(Color(0.9, 0.97, 1.0, 0.45))
+			for pos in [Vector3(-0.01, 0.085, 0.006), Vector3(0.012, 0.09, -0.008)]:
+				var cube := BoxMesh.new()
+				cube.size = Vector3(0.016, 0.016, 0.016)
+				var ci := _mesh(cube, ice, pos, d)
+				ci.rotation = Vector3(0.4, 0.7, 0.2)
+			var straw := _mesh(_cyl(0.0035, 0.0035, 0.14), _plain(Color(0.9, 0.15, 0.15), 0.4), Vector3(0.012, 0.075, 0.004), d)
+			straw.rotation.z = -0.18
+			var slice := _mesh(_cyl(0.026, 0.026, 0.004), _plain(Color(1.0, 0.6, 0.1), 0.5), Vector3(-0.026, 0.108, 0), d)
+			slice.rotation.z = 0.35
+			_mesh(_cyl(0.024, 0.024, 0.0045), _plain(Color(1.0, 0.8, 0.35), 0.5), Vector3(-0.0262, 0.108, 0), d).rotation.z = 0.35
 		_:
-			_mesh(_cyl(0.045, 0.045, 0.006), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6), Vector3(0, 0.003, 0), d)
-			_mesh(_cyl(0.026, 0.02, 0.065), _glass(Color(0.55, 0.2, 0.03, 0.85)), Vector3(0, 0.038, 0), d)
+			# tea in a little tulip glass with a gold rim, on a saucer
+			var glass := _glass(Color(0.9, 0.95, 1.0, 0.3))
+			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_mesh(saucer, china, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.02, 0.008), Vector2(0.016, 0.02), Vector2(0.022, 0.04), Vector2(0.031, 0.062), Vector2(0.032, 0.076),
+				Vector2(0.0305, 0.076), Vector2(0.0295, 0.062), Vector2(0.021, 0.04), Vector2(0.0145, 0.02), Vector2(0, 0.015)]), glass, Vector3.ZERO, d)
+			var tea := _plain(Color(0.62, 0.22, 0.03, 0.9), 0.1)
+			tea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			tea.emission_enabled = true
+			tea.emission = Color(0.6, 0.18, 0.02)
+			tea.emission_energy_multiplier = 0.3
+			_mesh(_lathe([Vector2(0, 0.016), Vector2(0.0145, 0.021), Vector2(0.021, 0.041), Vector2(0.028, 0.058), Vector2(0, 0.058)]), tea, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0.0316, 0.0755), Vector2(0.0316, 0.0775), Vector2(0.0299, 0.0775), Vector2(0.0299, 0.0755)]), gold, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0.0205, 0.0085), Vector2(0.0205, 0.0075), Vector2(0.018, 0.0075), Vector2(0.018, 0.0085)]), gold, Vector3.ZERO, d)
 	if kind != "juice":
-		d.add_child(_steam_node(Vector3(0, 0.07, 0), 0.4, 6))
+		d.add_child(_steam_node(Vector3(0, 0.085, 0), 0.5, 7))
+	d.scale = Vector3.ONE * 1.2
 	return d
+
+## Surface of revolution from (radius, height) points, e.g. a cup profile.
+func _lathe(prof: Array, seg := 24) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in prof.size() - 1:
+		var a: Vector2 = prof[i]
+		var b: Vector2 = prof[i + 1]
+		for j in seg:
+			var t0 := TAU * j / seg
+			var t1 := TAU * (j + 1) / seg
+			var p00 := Vector3(a.x * cos(t0), a.y, a.x * sin(t0))
+			var p01 := Vector3(a.x * cos(t1), a.y, a.x * sin(t1))
+			var p10 := Vector3(b.x * cos(t0), b.y, b.x * sin(t0))
+			var p11 := Vector3(b.x * cos(t1), b.y, b.x * sin(t1))
+			for v in [p00, p10, p11, p00, p11, p01]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
 
 func place_cup(seat: int, drink: Node3D) -> void:
 	if cups.has(seat) and is_instance_valid(cups[seat]):
@@ -556,33 +621,46 @@ func serve(seat: int, kind: String) -> void:
 # ------------------------------------------------------------------ helpers
 
 func _steam_node(pos: Vector3, size: float, amount: int) -> CPUParticles3D:
-	var puff := SphereMesh.new()
-	puff.radius = 0.03 * size
-	puff.height = 0.06 * size
-	puff.radial_segments = 6
-	puff.rings = 3
+	var puff := QuadMesh.new()
+	puff.size = Vector2(0.09, 0.09) * size
+	var tex := GradientTexture2D.new()
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0)])
+	tex.gradient = g
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(1, 1, 1, 1)
+	mat.albedo_texture = tex
+	mat.no_depth_test = false
 	puff.material = mat
 	var fx := CPUParticles3D.new()
 	fx.mesh = puff
 	fx.amount = amount
-	fx.lifetime = 2.2
-	fx.preprocess = 2.2
+	fx.lifetime = 2.4
+	fx.preprocess = 2.4
 	fx.position = pos
 	fx.direction = Vector3.UP
-	fx.spread = 14.0
-	fx.initial_velocity_min = 0.06
-	fx.initial_velocity_max = 0.12
-	fx.gravity = Vector3(0, 0.02, 0)
-	fx.scale_amount_min = 0.8
-	fx.scale_amount_max = 1.6
+	fx.spread = 12.0
+	fx.initial_velocity_min = 0.05
+	fx.initial_velocity_max = 0.1
+	fx.gravity = Vector3(0.01, 0.015, 0)
+	fx.scale_amount_min = 0.7
+	fx.scale_amount_max = 1.3
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.5))
+	grow.add_point(Vector2(1, 1.8))
+	fx.scale_amount_curve = grow
 	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-	ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
 	fx.color_ramp = ramp
 	fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return fx
