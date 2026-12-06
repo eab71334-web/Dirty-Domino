@@ -491,8 +491,8 @@ func make_drink(kind: String) -> Node3D:
 				Vector2(0.031, 0.052), Vector2(0.029, 0.046), Vector2(0.021, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
 			var coffee := _plain(Color(0.2, 0.09, 0.035), 0.15)
 			_mesh(_lathe([Vector2(0, 0.043), Vector2(0.029, 0.043)]), coffee, Vector3.ZERO, d)
-			var crema := _plain(Color(0.55, 0.32, 0.15), 0.4)
-			_mesh(_lathe([Vector2(0, 0.0435), Vector2(0.015, 0.0435)]), crema, Vector3.ZERO, d)
+			var crema := _plain(Color(0.36, 0.19, 0.08), 0.4)
+			_mesh(_lathe([Vector2(0, 0.0435), Vector2(0.02, 0.0435)]), crema, Vector3.ZERO, d)
 			var handle := TorusMesh.new()
 			handle.inner_radius = 0.009
 			handle.outer_radius = 0.019
@@ -519,9 +519,9 @@ func make_drink(kind: String) -> Node3D:
 				ci.rotation = Vector3(0.4, 0.7, 0.2)
 			var straw := _mesh(_cyl(0.0035, 0.0035, 0.14), _plain(Color(0.9, 0.15, 0.15), 0.4), Vector3(0.012, 0.075, 0.004), d)
 			straw.rotation.z = -0.18
-			var slice := _mesh(_cyl(0.026, 0.026, 0.004), _plain(Color(1.0, 0.6, 0.1), 0.5), Vector3(-0.026, 0.108, 0), d)
-			slice.rotation.z = 0.35
-			_mesh(_cyl(0.024, 0.024, 0.0045), _plain(Color(1.0, 0.8, 0.35), 0.5), Vector3(-0.0262, 0.108, 0), d).rotation.z = 0.35
+			var slice := _mesh(_cyl(0.024, 0.024, 0.004), _plain(Color(0.95, 0.45, 0.05), 0.5), Vector3(-0.03, 0.1, 0), d)
+			slice.rotation.z = PI / 2
+			_mesh(_cyl(0.021, 0.021, 0.0045), _plain(Color(1.0, 0.7, 0.25), 0.5), Vector3(-0.0302, 0.1, 0), d).rotation.z = PI / 2
 		_:
 			# tea in a little tulip glass with a gold rim, on a saucer
 			var glass := _glass(Color(0.9, 0.95, 1.0, 0.3))
@@ -529,7 +529,7 @@ func make_drink(kind: String) -> Node3D:
 			_mesh(saucer, china, Vector3.ZERO, d)
 			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.02, 0.008), Vector2(0.016, 0.02), Vector2(0.022, 0.04), Vector2(0.031, 0.062), Vector2(0.032, 0.076),
 				Vector2(0.0305, 0.076), Vector2(0.0295, 0.062), Vector2(0.021, 0.04), Vector2(0.0145, 0.02), Vector2(0, 0.015)]), glass, Vector3.ZERO, d)
-			var tea := _plain(Color(0.62, 0.22, 0.03, 0.9), 0.1)
+			var tea := _plain(Color(0.42, 0.11, 0.01, 0.96), 0.1)
 			tea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			tea.emission_enabled = true
 			tea.emission = Color(0.6, 0.18, 0.02)
