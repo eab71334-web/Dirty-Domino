@@ -81,7 +81,7 @@ func _room() -> void:
 	var plaster := _textured(WALL_T, 0.55, Color(0.78, 0.74, 0.68), 0.95)
 	var paint := _plain(Color(0.07, 0.16, 0.14), 0.8)
 	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
-	var tiles := _textured(FLOOR_T, 1.25, Color(0.85, 0.82, 0.78), 0.55)
+	var tiles := _textured(FLOOR_T, 1.25, Color(0.68, 0.65, 0.62), 0.55)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, -0.05, -0.4), tiles)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, 3.05, -0.4), _plain(Color(0.09, 0.08, 0.07), 1.0))
 	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, BACK_Z - 0.05), plaster)
@@ -230,7 +230,7 @@ func _bar() -> void:
 	owner_npc.setup(MUFTAH, Color(0.85, 0.82, 0.74))
 	add_child(owner_npc)
 	# signs
-	var sign_l := _sign("مقهى الأصحاب", Vector3(1.4, 2.45, BACK_Z + 0.03), 0.0, 120, Color(1.0, 0.8, 0.45))
+	var sign_l := _sign("مقهى الأصحاب", Vector3(1.3, 2.45, BACK_Z + 0.03), 0.0, 78, Color(1.0, 0.8, 0.45))
 	sign_l.outline_modulate = Color(0.25, 0.08, 0.02)
 	var board := _plain(Color(0.04, 0.1, 0.08), 0.9)
 	box(Vector3(0.05, 0.78, 0.6), Vector3(2.32, 1.75, -2.6), dark)
