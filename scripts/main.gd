@@ -570,19 +570,18 @@ func _build_intro_ui() -> void:
 		var bar := ColorRect.new()
 		bar.color = Color.BLACK
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.set_anchor_and_offset(SIDE_LEFT, 0.0, 0.0)
-		bar.set_anchor_and_offset(SIDE_RIGHT, 1.0, 0.0)
-		bar.set_anchor_and_offset(SIDE_TOP, 0.0 if top else 0.9, 0.0)
-		bar.set_anchor_and_offset(SIDE_BOTTOM, 0.1 if top else 1.0, 0.0)
+		bar.custom_minimum_size = Vector2(0, 66)
 		intro_root.add_child(bar)
+		bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		bar.grow_vertical = Control.GROW_DIRECTION_END if top else Control.GROW_DIRECTION_BEGIN
 	var box := VBoxContainer.new()
 	box.name = "title"
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.modulate.a = 0.0
 	intro_root.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	for line in [["خانة وغش", 96, Color(1.0, 0.86, 0.55)], ["DIRTY DOMINO", 34, Color(0.92, 0.9, 0.85)]]:
 		var l := Label.new()
 		l.text = line[0]
@@ -597,9 +596,12 @@ func _build_intro_ui() -> void:
 	skip.text = "تخطّي ⏭"
 	skip.add_theme_font_size_override("font_size", 22)
 	skip.custom_minimum_size = Vector2(150, 54)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
 	skip.pressed.connect(_skip_intro)
 	intro_root.add_child(skip)
+	skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 20)
+	skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	skip.offset_bottom = -80
 
 ## False when the intro was skipped meanwhile.
 func _beat(time: float) -> bool:
