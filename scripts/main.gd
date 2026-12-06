@@ -545,6 +545,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			press_pos = event.position
 			dragging = false
+			if _cup_hit(event.position):
+				cup_press = true
+				_drink_down()
+		elif cup_press:
+			cup_press = false
+			_drink_up()
 		elif not dragging:
 			_tap(event.position)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -759,8 +765,16 @@ func _finish_intro() -> void:
 
 # ---------------------------------------------------------------- drinks
 
+var cup_press := false
 var drink_hold := 0
 var drink_pending := false
+
+## Is the tap on our own cup (while it still has something in it)?
+func _cup_hit(pos: Vector2) -> bool:
+	if not cafe.cups.has(0) or cafe.sips_left(0) <= 0 or not is_instance_valid(cafe.cups[0]):
+		return false
+	var wp: Vector3 = cafe.cups[0].global_position + Vector3(0, 0.04, 0)
+	return not cam.is_position_behind(wp) and cam.unproject_position(wp).distance_to(pos) < 70.0
 
 func _drink_down() -> void:
 	drink_hold += 1
@@ -838,6 +852,8 @@ func _pump_orders() -> void:
 
 func _on_delivered(seat: int, kind: String) -> void:
 	_play_sound("cup")
+	if seat == 0:
+		_hint_cup()
 	if seat != 0:
 		_ai_drink(seat, game_id)
 	if seat != 0 or current_order.get("gid", -1) != game_id:
@@ -858,3 +874,8 @@ func _on_delivered(seat: int, kind: String) -> void:
 				if cheated[q] and not rules.out[q] and q != 0:
 					n += 1
 			_status("العصير فتّح عينك: فيه %d غشاش على الطاولة" % n if n > 0 else "العصير بارد: ما فيه غشاش حاليًا")
+
+func _hint_cup() -> void:
+	await get_tree().create_timer(3.0).timeout
+	if cafe.sips_left(0) == 3 and not judging and not rules.over:
+		_status("اضغط على الكوب لتشرب — مطوّلًا لتشربه كله")

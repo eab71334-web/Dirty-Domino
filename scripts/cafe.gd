@@ -25,6 +25,9 @@ const HOME := Vector3(1.4, 0, -2.6)     # owner's spot behind the counter
 ## where each seat's drink is put down: on the wooden rim, to their right
 ## (table coordinates). RIM_Y lifts it from the felt level to the wood.
 const RIM_Y := 0.012
+## the round cup holes in the table's corners; each seat uses the one on its right
+const HOLE := {0: Vector3(0.62, 0, 0.38), 1: Vector3(0.6, 0, -0.4),
+	2: Vector3(-0.58, 0, -0.42), 3: Vector3(-0.6, 0, 0.4)}
 const CUP_SPOT := {0: Vector3(0.8, 0, 0.5), 1: Vector3(0.8, 0, -0.3),
 	2: Vector3(-0.45, 0, -0.76), 3: Vector3(-0.8, 0, -0.3)}
 
@@ -37,6 +40,7 @@ var door_light: OmniLight3D
 var owner_npc: Node3D
 var cups := {}      # seat -> drink node on the table
 var sipping := {}   # seat -> true while they are drinking
+var hole_glass := {}   # seat -> decorative glass sitting in that seat's cup hole
 var fan: Node3D
 var clock_min: Node3D
 var clock_hour: Node3D
@@ -140,9 +144,14 @@ func _table() -> void:
 	table.position.y = TABLE_Y - 0.984 * sy
 	add_child(table)
 	var tea := _glass(Color(0.55, 0.2, 0.03, 0.85))
-	for p in [Vector3(-0.6, 0, 0.4), Vector3(0.6, 0, -0.4), Vector3(-0.58, 0, -0.42), Vector3(0.62, 0, 0.38)]:
-		cylinder(0.045, 0.045, 0.006, p + Vector3(0, TABLE_Y + 0.009, 0), _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6))
-		cylinder(0.026, 0.02, 0.065, p + Vector3(0, TABLE_Y + 0.046, 0), tea)
+	var saucer := _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6)
+	for seat in HOLE:
+		var g := Node3D.new()
+		g.position = HOLE[seat]
+		add_child(g)
+		_mesh(_cyl(0.045, 0.045, 0.006), saucer, Vector3(0, TABLE_Y + 0.009, 0), g)
+		_mesh(_cyl(0.026, 0.02, 0.065), tea, Vector3(0, TABLE_Y + 0.046, 0), g)
+		hole_glass[seat] = g
 
 # ------------------------------------------------------------------ bar
 
@@ -594,6 +603,8 @@ func place_cup(seat: int, drink: Node3D) -> void:
 
 func clear_cups() -> void:
 	sipping = {}
+	for seat in hole_glass:
+		hole_glass[seat].visible = true
 	for s in cups:
 		if is_instance_valid(cups[s]):
 			cups[s].queue_free()
@@ -835,7 +846,14 @@ func sip(seat: int, all := false) -> bool:
 	tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
 	await get_tree().create_timer(hold + 0.02).timeout
 	await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
-	await _carry(p, cup, grip, home, 0.25, 0.0, axis, 0.0, 0.0)
+	if left - take <= 0:
+		# empty: the cup goes into the round hole in the corner of the table
+		var hole := HOLE[seat] as Vector3
+		var to := Vector3(hole.x, TABLE_Y + 0.006, hole.z)
+		await _carry(p, cup, grip, to, 0.6, 0.09, axis, 0.0, 0.0)
+		hole_glass[seat].visible = false
+	else:
+		await _carry(p, cup, grip, home, 0.25, 0.0, axis, 0.0, 0.0)
 	cup.basis = Basis.from_scale(cup.scale)
 	cup.set_meta("sips", left - take)
 	cup.set_meta("level", lv1)

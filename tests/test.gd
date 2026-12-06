@@ -78,5 +78,10 @@ func _ready() -> void:
 		await main.cafe.sip(0, true)
 		if main.cafe.sips_left(0) != 0 or main.cafe.cups[0].get_meta("level") > 0.01:
 			fails += 1
+		# the empty cup ends up over the corner hole
+		var hole: Vector3 = main.cafe.HOLE[0]
+		var at: Vector3 = main.cafe.cups[0].global_position
+		if Vector2(at.x - hole.x, at.z - hole.z).length() > 0.02 or main.cafe.hole_glass[0].visible:
+			fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)

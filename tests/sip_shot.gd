@@ -19,9 +19,9 @@ func _ready() -> void:
 		main.cafe.place_cup(seat, d)
 	await get_tree().create_timer(1.0).timeout
 	await _snap("sip_0")
-	main.cafe.sip(0, false)
-	main.cafe.sip(3, false)
-	for i in 6:
-		await get_tree().create_timer(0.55).timeout
+	main.cafe.sip(0, true)
+	main.cafe.sip(3, true)
+	for i in 9:
+		await get_tree().create_timer(0.7).timeout
 		await _snap("sip_%d" % (i + 1))
 	get_tree().quit()
