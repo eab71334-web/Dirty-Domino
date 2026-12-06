@@ -25,7 +25,7 @@ const HOME := Vector3(1.4, 0, -2.6)     # owner's spot behind the counter
 ## where each seat's drink is put down: on the wooden rim, to their right
 ## (table coordinates). RIM_Y lifts it from the felt level to the wood.
 const RIM_Y := 0.012
-const CUP_SPOT := {0: Vector3(-0.58, 0, 0.77), 1: Vector3(0.8, 0, -0.3),
+const CUP_SPOT := {0: Vector3(0.8, 0, 0.5), 1: Vector3(0.8, 0, -0.3),
 	2: Vector3(-0.45, 0, -0.76), 3: Vector3(-0.8, 0, -0.3)}
 
 signal delivered(seat: int, kind: String)
@@ -795,7 +795,7 @@ func sips_left(seat: int) -> int:
 
 func _mouth(seat: int) -> Vector3:
 	if seat == 0:
-		return Vector3(0.0, 1.24, 0.74)
+		return Vector3(0.1, 1.15, 0.8)
 	return players[seat].to_global(Vector3(0, 1.24, 0.2))
 
 func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, arc: float, axis: Vector3, t0: float, t1: float) -> void:
