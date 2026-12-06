@@ -613,6 +613,7 @@ func _intro() -> void:
 	busy = true
 	ui_layer.visible = false
 	cafe.prepare_entries()
+	cafe.players[0].visible = false   # our own body would show in the wide shot
 	cafe.door_closed_now()
 	_build_intro_ui()
 	var shot_a := Transform3D(Basis.IDENTITY, Vector3(1.6, 1.8, 2.5)).looking_at(Vector3(-0.8, 1.0, -0.9))
@@ -693,6 +694,7 @@ func _finish_intro() -> void:
 		return
 	intro_done = true
 	intro_active = false
+	cafe.players[0].visible = true
 	ui_layer.visible = true
 	var layer := intro_layer
 	var tw := create_tween()
