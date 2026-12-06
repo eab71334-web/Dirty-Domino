@@ -200,6 +200,25 @@ func hand_side() -> String:
 func hand_position() -> Vector3:
 	return to_global(_hand[hand_side()])
 
+func hand_rest_world() -> Vector3:
+	return to_global(_rest[hand_side()])
+
+## Glide the hand to a world position (used when picking up a cup).
+func hand_to(world: Vector3, time: float) -> void:
+	_action += 1
+	await _glide(to_local(world), time, _action)
+
+## Hold the hand at a world position this frame (follows a moving cup).
+func hand_hold(world: Vector3) -> void:
+	_action += 1
+	if _tween:
+		_tween.kill()
+	_solve(to_local(world), hand_side())
+
+func hand_release() -> void:
+	_action += 1
+	await _glide(_rest[hand_side()], 0.3, _action)
+
 ## Moves the hand. Waits on a timer (not the tween) so that a move which gets
 ## interrupted by a newer one still returns to its caller.
 func _glide(to: Vector3, time: float, mine: int, ease_type := Tween.EASE_IN_OUT) -> void:

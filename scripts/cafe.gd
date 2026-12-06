@@ -22,17 +22,21 @@ const POSTERS := [
 const DOOR := Vector3(-2.25, 0, -1.4)   # where players step in from
 const BACK_Z := -3.25                   # inner face of the back wall
 const HOME := Vector3(1.4, 0, -2.6)     # owner's spot behind the counter
-## where each seat's drink is put down (table coordinates)
-const CUP_SPOT := {0: Vector3(0.5, 0, 0.55), 1: Vector3(0.66, 0, -0.1),
-	2: Vector3(-0.45, 0, -0.58), 3: Vector3(-0.68, 0, 0.05)}
+## where each seat's drink is put down: on the wooden rim, to their right
+## (table coordinates). RIM_Y lifts it from the felt level to the wood.
+const RIM_Y := 0.012
+const CUP_SPOT := {0: Vector3(0.6, 0, 0.77), 1: Vector3(0.8, 0, -0.3),
+	2: Vector3(-0.45, 0, -0.76), 3: Vector3(-0.8, 0, -0.3)}
 
 signal delivered(seat: int, kind: String)
+signal sipped(seat: int, level: float)
 
 var players := {}   # seat index -> Person
 var door_pivot: Node3D
 var door_light: OmniLight3D
 var owner_npc: Node3D
 var cups := {}      # seat -> drink node on the table
+var sipping := {}   # seat -> true while they are drinking
 var fan: Node3D
 var clock_min: Node3D
 var clock_hour: Node3D
@@ -480,6 +484,10 @@ func door_closed_now() -> void:
 ## kind: "tea", "coffee" or "juice". Origin is the base of the glass or cup.
 func make_drink(kind: String) -> Node3D:
 	var d := Node3D.new()
+	var liq: Array = []
+	d.set_meta("liq", liq)
+	d.set_meta("sips", 3)
+	d.set_meta("level", 1.0)
 	var china := _plain(Color(0.92, 0.9, 0.84), 0.25)
 	china.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var gold := _plain(Color(0.85, 0.65, 0.25), 0.3, 0.6)
@@ -490,9 +498,9 @@ func make_drink(kind: String) -> Node3D:
 			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.018, 0.008), Vector2(0.026, 0.02), Vector2(0.032, 0.046), Vector2(0.034, 0.052),
 				Vector2(0.031, 0.052), Vector2(0.029, 0.046), Vector2(0.021, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
 			var coffee := _plain(Color(0.2, 0.09, 0.035), 0.15)
-			_mesh(_lathe([Vector2(0, 0.043), Vector2(0.029, 0.043)]), coffee, Vector3.ZERO, d)
+			liq.append({"n": _mesh(_lathe([Vector2(0, 0.043), Vector2(0.029, 0.043)]), coffee, Vector3.ZERO, d), "mode": "disc", "y": 0.043})
 			var crema := _plain(Color(0.36, 0.19, 0.08), 0.4)
-			_mesh(_lathe([Vector2(0, 0.0435), Vector2(0.02, 0.0435)]), crema, Vector3.ZERO, d)
+			liq.append({"n": _mesh(_lathe([Vector2(0, 0.0435), Vector2(0.02, 0.0435)]), crema, Vector3.ZERO, d), "mode": "disc", "y": 0.0435})
 			var handle := TorusMesh.new()
 			handle.inner_radius = 0.009
 			handle.outer_radius = 0.019
@@ -510,13 +518,14 @@ func make_drink(kind: String) -> Node3D:
 			juice.emission_enabled = true
 			juice.emission = Color(0.9, 0.35, 0.02)
 			juice.emission_energy_multiplier = 0.35
-			_mesh(_lathe([Vector2(0, 0.013), Vector2(0.0225, 0.02), Vector2(0.027, 0.095), Vector2(0, 0.095)]), juice, Vector3.ZERO, d)
+			liq.append({"n": _mesh(_lathe([Vector2(0, 0.013), Vector2(0.0225, 0.02), Vector2(0.027, 0.095), Vector2(0, 0.095)]), juice, Vector3.ZERO, d), "mode": "vol"})
 			var ice := _glass(Color(0.9, 0.97, 1.0, 0.45))
 			for pos in [Vector3(-0.01, 0.085, 0.006), Vector3(0.012, 0.09, -0.008)]:
 				var cube := BoxMesh.new()
 				cube.size = Vector3(0.016, 0.016, 0.016)
 				var ci := _mesh(cube, ice, pos, d)
 				ci.rotation = Vector3(0.4, 0.7, 0.2)
+				liq.append({"n": ci, "mode": "ice", "y": pos.y})
 			var straw := _mesh(_cyl(0.0035, 0.0035, 0.14), _plain(Color(0.9, 0.15, 0.15), 0.4), Vector3(0.012, 0.075, 0.004), d)
 			straw.rotation.z = -0.18
 			var slice := _mesh(_cyl(0.024, 0.024, 0.004), _plain(Color(0.95, 0.45, 0.05), 0.5), Vector3(-0.03, 0.1, 0), d)
@@ -534,11 +543,13 @@ func make_drink(kind: String) -> Node3D:
 			tea.emission_enabled = true
 			tea.emission = Color(0.6, 0.18, 0.02)
 			tea.emission_energy_multiplier = 0.3
-			_mesh(_lathe([Vector2(0, 0.016), Vector2(0.0145, 0.021), Vector2(0.021, 0.041), Vector2(0.028, 0.058), Vector2(0, 0.058)]), tea, Vector3.ZERO, d)
+			liq.append({"n": _mesh(_lathe([Vector2(0, 0.016), Vector2(0.0145, 0.021), Vector2(0.021, 0.041), Vector2(0.028, 0.058), Vector2(0, 0.058)]), tea, Vector3.ZERO, d), "mode": "vol"})
 			_mesh(_lathe([Vector2(0.0316, 0.0755), Vector2(0.0316, 0.0775), Vector2(0.0299, 0.0775), Vector2(0.0299, 0.0755)]), gold, Vector3.ZERO, d)
 			_mesh(_lathe([Vector2(0.0205, 0.0085), Vector2(0.0205, 0.0075), Vector2(0.018, 0.0075), Vector2(0.018, 0.0085)]), gold, Vector3.ZERO, d)
 	if kind != "juice":
-		d.add_child(_steam_node(Vector3(0, 0.085, 0), 0.5, 7))
+		var steam := _steam_node(Vector3(0, 0.085, 0), 0.5, 7)
+		d.add_child(steam)
+		d.set_meta("steam", steam)
 	d.scale = Vector3.ONE * 1.2
 	return d
 
@@ -561,12 +572,28 @@ func _lathe(prof: Array, seg := 24) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
+## level 1 = full, 0 = empty.
+func set_level(d: Node3D, lv: float) -> void:
+	for e in d.get_meta("liq"):
+		var n: MeshInstance3D = e.n
+		n.visible = lv > 0.02 and (e.mode != "ice" or lv > 0.5)
+		match e.mode:
+			"vol":
+				n.scale.y = maxf(lv, 0.05)
+			"disc":
+				n.position.y = (0.012 + (e.y - 0.012) * lv) - e.y
+			"ice":
+				n.position.y = (e.y * (0.45 + 0.55 * lv)) - e.y
+	if d.has_meta("steam"):
+		d.get_meta("steam").emitting = lv > 0.5
+
 func place_cup(seat: int, drink: Node3D) -> void:
 	if cups.has(seat) and is_instance_valid(cups[seat]):
 		cups[seat].queue_free()
 	cups[seat] = drink
 
 func clear_cups() -> void:
+	sipping = {}
 	for s in cups:
 		if is_instance_valid(cups[s]):
 			cups[s].queue_free()
@@ -604,7 +631,7 @@ func serve(seat: int, kind: String) -> void:
 		return
 	await w.pose_serve(true)
 	var cup := CUP_SPOT[seat] as Vector3
-	var to := Vector3(cup.x, TABLE_Y, cup.z)
+	var to := Vector3(cup.x, TABLE_Y + RIM_Y, cup.z)
 	drink.reparent(self)
 	var from := drink.global_position
 	var tw := create_tween()
@@ -755,3 +782,64 @@ func _wood(a: Color, b: Color, rough: float) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(0.7, 4.0, 4.0)
 	return m
+
+# ------------------------------------------------------------------ drinking
+
+func is_sipping(seat: int) -> bool:
+	return sipping.get(seat, false)
+
+func sips_left(seat: int) -> int:
+	if cups.has(seat) and is_instance_valid(cups[seat]):
+		return cups[seat].get_meta("sips", 0)
+	return 0
+
+func _mouth(seat: int) -> Vector3:
+	if seat == 0:
+		return Vector3(0.0, 1.3, 0.88)
+	return players[seat].to_global(Vector3(0, 1.24, 0.2))
+
+func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, arc: float, axis: Vector3, t0: float, t1: float) -> void:
+	cup.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * arc, 0)
+	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k))) * Basis.from_scale(cup.scale)
+	p.hand_hold(cup.global_position + Vector3(0, 0.05, 0))
+
+func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc: float, axis: Vector3, t0: float, t1: float) -> void:
+	var tw := create_tween()
+	tw.tween_method(_carry_step.bind(p, cup, from, to, arc, axis, t0, t1), 0.0, 1.0, time)
+	await get_tree().create_timer(time + 0.02).timeout
+
+func _level_step(k: float, cup: Node3D, a: float, b: float) -> void:
+	set_level(cup, lerpf(a, b, k))
+
+## One sip (a third of the cup), or the whole thing at once. False if nothing to drink.
+func sip(seat: int, all := false) -> bool:
+	if is_sipping(seat) or sips_left(seat) <= 0:
+		return false
+	var cup: Node3D = cups[seat]
+	var left: int = cup.get_meta("sips")
+	var take := left if all else 1
+	sipping[seat] = true
+	var p: Node3D = players[seat]
+	var home := cup.global_position
+	var grip: Vector3 = p.hand_rest_world() + Vector3(0, 0.035, 0)
+	var mouth := _mouth(seat)
+	var face := Vector3(mouth.x - home.x, 0, mouth.z - home.z).normalized()
+	var axis := Vector3.UP.cross(face)
+	var lv0: float = cup.get_meta("level")
+	var lv1: float = maxf(0.0, lv0 - take / 3.0)
+	await p.hand_to(home + Vector3(0, 0.05, 0), 0.3)
+	await _carry(p, cup, home, grip, 0.25, 0.0, axis, 0.0, 0.0)
+	await _carry(p, cup, grip, mouth, 0.55, 0.05, axis, 0.0, 1.0)
+	var hold := 0.5 if not all else 1.4
+	var tw := create_tween()
+	tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
+	await get_tree().create_timer(hold + 0.02).timeout
+	await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
+	await _carry(p, cup, grip, home, 0.25, 0.0, axis, 0.0, 0.0)
+	cup.basis = Basis.from_scale(cup.scale)
+	cup.set_meta("sips", left - take)
+	cup.set_meta("level", lv1)
+	sipped.emit(seat, lv1)
+	await p.hand_release()
+	sipping[seat] = false
+	return true

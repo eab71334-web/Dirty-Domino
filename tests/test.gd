@@ -70,5 +70,13 @@ func _ready() -> void:
 	await get_tree().create_timer(0.3).timeout
 	if not main.cafe.cups.has(0) or main.fuse[0] != 0:
 		fails += 1
+	# drinking: one sip leaves two thirds, a long gulp empties the cup
+	if main.cafe.cups.has(0):
+		await main.cafe.sip(0, false)
+		if main.cafe.sips_left(0) != 2:
+			fails += 1
+		await main.cafe.sip(0, true)
+		if main.cafe.sips_left(0) != 0 or main.cafe.cups[0].get_meta("level") > 0.01:
+			fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)

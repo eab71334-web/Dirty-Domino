@@ -70,7 +70,7 @@ func _ready() -> void:
 	clack.stream = _make_clack()
 	add_child(clack)
 	# recorded sounds are picked up from res://audio/ when present
-	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair", "cup", "ambience"]:
+	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair", "cup", "ambience", "sip"]:
 		var path := "res://audio/%s.mp3" % n
 		if ResourceLoader.exists(path):
 			var a := AudioStreamPlayer.new()
@@ -82,6 +82,7 @@ func _ready() -> void:
 		sounds["ambience"].volume_db = -14.0
 		sounds["ambience"].play()
 	cafe.delivered.connect(_on_delivered)
+	cafe.sipped.connect(_on_sipped)
 	_build_ui()
 	if intro_enabled:
 		_intro()
@@ -136,6 +137,13 @@ func _build_ui() -> void:
 	_button(cheat_box, "خبّي حجرة", _toggle_hide).custom_minimum_size = Vector2(170, 70)
 	_button(cheat_box, "اتّهم!", _toggle_accuse).custom_minimum_size = Vector2(130, 70)
 	_button(cheat_box, "☕ اطلب", _toggle_menu).custom_minimum_size = Vector2(150, 70)
+	var drink_btn := Button.new()
+	drink_btn.text = "🥤 اشرب"
+	drink_btn.add_theme_font_size_override("font_size", 24)
+	drink_btn.custom_minimum_size = Vector2(150, 70)
+	drink_btn.button_down.connect(_drink_down)
+	drink_btn.button_up.connect(_drink_up)
+	cheat_box.add_child(drink_btn)
 	menu_box = VBoxContainer.new()
 	menu_box.add_theme_constant_override("separation", 10)
 	menu_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -269,6 +277,10 @@ func _next_turn() -> void:
 		return
 	if rules.over or rules.turn != p:
 		_next_turn()
+		return
+	while cafe.is_sipping(p):
+		await get_tree().create_timer(0.1).timeout
+	if id != game_id:
 		return
 	if p != 0:
 		await _ai_tricks(p, id)
@@ -526,7 +538,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed:
 			_skip_intro()
 		return
-	if busy:
+	if busy or cafe.is_sipping(0):
 		return
 	# touch is delivered as emulated mouse events too
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -747,7 +759,49 @@ func _finish_intro() -> void:
 
 # ---------------------------------------------------------------- drinks
 
+var drink_hold := 0
+var drink_pending := false
+
+func _drink_down() -> void:
+	drink_hold += 1
+	drink_pending = true
+	var mine := drink_hold
+	await get_tree().create_timer(0.6).timeout
+	if drink_pending and mine == drink_hold:
+		drink_pending = false
+		_drink(true)
+
+func _drink_up() -> void:
+	if drink_pending:
+		drink_pending = false
+		_drink(false)
+
+func _drink(all: bool) -> void:
+	if judging or rules.over or intro_active:
+		return
+	if cafe.sips_left(0) <= 0:
+		_status("ما عندكش مشروب — اطلب من ☕" if not cafe.cups.has(0) else "الكوب فاضي")
+		return
+	if cafe.is_sipping(0):
+		return
+	_play_sound("sip")
+	await cafe.sip(0, all)
+
+func _on_sipped(seat: int, level: float) -> void:
+	if seat == 0:
+		_status("الكوب فاضي" if level <= 0.01 else "باقي %d من 3" % int(round(level * 3.0)))
+
+func _ai_drink(seat: int, id: int) -> void:
+	while id == game_id and cafe.sips_left(seat) > 0 and not rules.out[seat]:
+		await get_tree().create_timer(randf_range(7.0, 13.0)).timeout
+		if id != game_id or intro_active:
+			return
+		if rules.turn != seat and not judging and not rules.over and not cafe.is_sipping(seat):
+			await cafe.sip(seat, randf() < 0.15)
+
 func _toggle_accuse() -> void:
+	if cafe.is_sipping(0):
+		return
 	menu_box.visible = false
 	accuse_box.visible = not accuse_box.visible
 
@@ -784,6 +838,8 @@ func _pump_orders() -> void:
 
 func _on_delivered(seat: int, kind: String) -> void:
 	_play_sound("cup")
+	if seat != 0:
+		_ai_drink(seat, game_id)
 	if seat != 0 or current_order.get("gid", -1) != game_id:
 		return
 	match kind:

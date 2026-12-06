@@ -20,13 +20,13 @@ jobs:
           godot --headless --import || true
           timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 res://tests/shot.tscn
           test -f shot.png
-          timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 res://tests/drink_shot.tscn || true
+          timeout 200 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 res://tests/sip_shot.tscn || true
       - name: Push screenshot to preview-shot branch
         run: |
-          cp shot.png seat.png boom.png drinks_*.png /tmp/
+          cp shot.png seat.png boom.png sip_*.png /tmp/
           git checkout --orphan preview-shot
           git rm -rfq .
-          cp /tmp/shot.png /tmp/seat.png /tmp/boom.png /tmp/drinks_*.png .
+          cp /tmp/shot.png /tmp/seat.png /tmp/boom.png /tmp/sip_*.png .
           git add *.png
           git -c user.name=ci -c user.email=ci@localhost commit -qm "preview"
           git push -f origin preview-shot
