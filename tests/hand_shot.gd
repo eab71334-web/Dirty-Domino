@@ -30,21 +30,16 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	cam.fov = 40
-	cam.global_position = p.to_global(Vector3(0.0, 1.3, 0.95))
+	cam.global_position = p.to_global(Vector3(0.12, 1.25, 0.95))
 	cam.look_at(held, Vector3.UP)
-	# [R roll, R side, L roll, L side]
-	var tries := [[1.4, -0.06, -1.4, -0.07], [-1.4, -0.06, 1.4, -0.07],
-		[1.4, -0.06, 1.4, -0.07], [-1.4, -0.06, -1.4, -0.07],
-		[0.8, -0.05, -0.8, -0.06], [-0.8, -0.05, 0.8, -0.06]]
+	# [R roll, R back]
+	var tries := [[1.4, 0.05], [0.8, 0.05], [2.0, 0.05], [1.4, 0.08], [0.8, 0.08], [2.0, 0.08]]
 	for i in tries.size():
 		var t: Array = tries[i]
-		p.hold_back = {"R": 0.06, "L": 0.05}
-		p.hold_lift = {"R": 0.0, "L": 0.0}
-		p.hold_side = {"R": t[1], "L": t[3]}
-		p.roll = {"R": t[0], "L": t[2]}
-		p.curl = {"R": 1.0, "L": 0.8}
+		p.hold_back = {"R": t[1], "L": 0.05}
+		p.roll = {"R": t[0], "L": -1.4}
 		p.hand_hold_l(held)
-		p.hand_hold(held + Vector3(0, 0.03, 0))
+		p.hand_hold(d.global_transform * cafe.HANDLE)
 		await get_tree().create_timer(0.9).timeout
 		await _snap("hand_%d" % i)
 	get_tree().quit()

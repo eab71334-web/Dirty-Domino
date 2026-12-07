@@ -28,6 +28,7 @@ const RIM_Y := 0.012
 ## the round cup holes in the table's corners; each seat uses the one on its right
 const HOLE := {0: Vector3(0.62, 0, 0.38), 1: Vector3(0.6, 0, -0.4),
 	2: Vector3(-0.58, 0, -0.42), 3: Vector3(-0.6, 0, 0.4)}
+const HANDLE := Vector3(0.0505, 0.034, 0.0)   # the finger goes through the loop of the cup handle
 const CUP_SPOT := {0: Vector3(0.8, 0, 0.5), 1: Vector3(0.8, 0, -0.3),
 	2: Vector3(-0.45, 0, -0.76), 3: Vector3(-0.8, 0, -0.3)}
 
@@ -488,25 +489,33 @@ func make_drink(kind: String) -> Node3D:
 	d.set_meta("liq", liq)
 	d.set_meta("sips", 3)
 	d.set_meta("level", 1.0)
-	var china := _plain(Color(0.92, 0.9, 0.84), 0.25)
+	var china := _plain(Color(0.96, 0.95, 0.91), 0.1)
 	china.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var gold := _plain(Color(0.85, 0.65, 0.25), 0.3, 0.6)
-	var saucer := _lathe([Vector2(0, 0.002), Vector2(0.034, 0.002), Vector2(0.058, 0.012), Vector2(0.06, 0.014), Vector2(0.056, 0.014), Vector2(0.032, 0.007), Vector2(0, 0.007)])
+	var saucer := _lathe([Vector2(0, 0.0075), Vector2(0.03, 0.0075), Vector2(0.04, 0.0095), Vector2(0.055, 0.0155), Vector2(0.0575, 0.0185),
+		Vector2(0.0595, 0.0195), Vector2(0.0615, 0.0185), Vector2(0.061, 0.0165), Vector2(0.056, 0.0115), Vector2(0.04, 0.0055),
+		Vector2(0.038, 0.0), Vector2(0.031, 0.0), Vector2(0.03, 0.0035), Vector2(0, 0.0035)])
+	var navy := _plain(Color(0.1, 0.2, 0.45), 0.2)
 	match kind:
 		"coffee":
 			d.set_meta("saucer", _mesh(saucer, china, Vector3.ZERO, d))
-			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.018, 0.008), Vector2(0.026, 0.02), Vector2(0.032, 0.046), Vector2(0.034, 0.052),
-				Vector2(0.031, 0.052), Vector2(0.029, 0.046), Vector2(0.021, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0, 0.0085), Vector2(0.017, 0.0085), Vector2(0.017, 0.008), Vector2(0.021, 0.008), Vector2(0.022, 0.0095),
+				Vector2(0.028, 0.022), Vector2(0.0335, 0.042), Vector2(0.0355, 0.054), Vector2(0.0365, 0.057), Vector2(0.0355, 0.0575),
+				Vector2(0.034, 0.056), Vector2(0.0325, 0.046), Vector2(0.027, 0.026), Vector2(0.0195, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
+			# gold line on the lip and a navy band round the cup and the saucer rim
+			_mesh(_lathe([Vector2(0.0366, 0.0555), Vector2(0.0367, 0.0575), Vector2(0.0348, 0.0578), Vector2(0.0348, 0.0555)]), gold, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0.0344, 0.0455), Vector2(0.0346, 0.0495), Vector2(0.0339, 0.0495), Vector2(0.0337, 0.0455)]), navy, Vector3.ZERO, d)
+			_mesh(_lathe([Vector2(0.0614, 0.0176), Vector2(0.0618, 0.0186), Vector2(0.0597, 0.0198), Vector2(0.0597, 0.0186)]), gold, Vector3.ZERO, d)
 			var coffee := _plain(Color(0.2, 0.09, 0.035), 0.15)
 			liq.append({"n": _mesh(_lathe([Vector2(0, 0.043), Vector2(0.029, 0.043)]), coffee, Vector3.ZERO, d), "mode": "disc", "y": 0.043})
 			var crema := _plain(Color(0.36, 0.19, 0.08), 0.4)
 			liq.append({"n": _mesh(_lathe([Vector2(0, 0.0435), Vector2(0.02, 0.0435)]), crema, Vector3.ZERO, d), "mode": "disc", "y": 0.0435})
 			var handle := TorusMesh.new()
-			handle.inner_radius = 0.009
-			handle.outer_radius = 0.019
+			handle.inner_radius = 0.0125
+			handle.outer_radius = 0.0205
 			handle.rings = 12
 			handle.ring_segments = 6
-			var h := _mesh(handle, china, Vector3(0.038, 0.03, 0), d)
+			var h := _mesh(handle, china, Vector3(0.0505, 0.034, 0), d)
 			h.rotation.x = PI / 2
 		"juice":
 			var glass := _glass(Color(0.85, 0.92, 1.0, 0.28))
@@ -587,7 +596,18 @@ func set_level(d: Node3D, lv: float) -> void:
 	if d.has_meta("steam"):
 		d.get_meta("steam").emitting = lv > 0.5
 
+func _yaw_for(seat: int) -> float:
+	if not players.has(seat):
+		return 0.0
+	var p: Node3D = players[seat]
+	var sgn := 1.0 if p.to_local(p.hand_rest_world()).x >= 0.0 else -1.0
+	var right: Vector3 = p.global_transform.basis.x * sgn
+	return atan2(-right.z, right.x)
+
 func place_cup(seat: int, drink: Node3D) -> void:
+	var yaw := _yaw_for(seat)
+	drink.set_meta("yaw", yaw)
+	drink.basis = Basis(Vector3.UP, yaw) * Basis.from_scale(drink.scale)
 	if cups.has(seat) and is_instance_valid(cups[seat]):
 		cups[seat].queue_free()
 	if saucers.has(seat) and is_instance_valid(saucers[seat]):
@@ -807,9 +827,10 @@ func _mouth(seat: int) -> Vector3:
 
 func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, arc: float, axis: Vector3, t0: float, t1: float) -> void:
 	cup.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * arc, 0)
-	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k))) * Basis.from_scale(cup.scale)
+	var yaw: float = cup.get_meta("yaw", 0.0)
+	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k)) * 0.75) * Basis(Vector3.UP, yaw) * Basis.from_scale(cup.scale)
 	p.set_drink(lerpf(t0, t1, smoothstep(0.35, 1.0, k)))
-	p.hand_hold(cup.global_position + Vector3(0, 0.03, 0))
+	p.hand_hold(cup.global_transform * HANDLE)
 
 func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc: float, axis: Vector3, t0: float, t1: float) -> void:
 	var tw := create_tween()
@@ -876,7 +897,7 @@ func sip(seat: int, all := false) -> bool:
 		await _slide_both(sa, cup, home, near, 0.35)
 		await p.hand_to_l(p.wrist_for_world(near, p.off_side()), 0.3)
 		await _lift(p, sa, cup, near, held, 0.4)
-		await p.hand_to(p.wrist_for_world(held + Vector3(0, 0.03, 0), p.hand_side()), 0.3)
+		await p.hand_to(p.wrist_for_world(held + cup.global_transform.basis * HANDLE, p.hand_side()), 0.3)
 		await _carry(p, cup, held, mouth, 0.55, 0.05, axis, 0.0, 1.0)
 		var tw := create_tween()
 		tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
@@ -896,7 +917,7 @@ func sip(seat: int, all := false) -> bool:
 		await get_tree().create_timer(hold + 0.02).timeout
 		await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
 		await _carry(p, cup, grip, home, 0.3, 0.0, axis, 0.0, 0.0)
-	cup.basis = Basis.from_scale(cup.scale)
+	cup.basis = Basis(Vector3.UP, cup.get_meta("yaw", 0.0)) * Basis.from_scale(cup.scale)
 	cup.set_meta("sips", left - take)
 	cup.set_meta("level", lv1)
 	sipped.emit(seat, lv1)
