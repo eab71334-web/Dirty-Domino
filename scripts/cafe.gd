@@ -809,7 +809,7 @@ func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, a
 	cup.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * arc, 0)
 	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k))) * Basis.from_scale(cup.scale)
 	p.set_drink(lerpf(t0, t1, smoothstep(0.35, 1.0, k)))
-	p.hand_hold(cup.global_position + Vector3(0, 0.05, 0))
+	p.hand_hold(cup.global_position + Vector3(0, 0.03, 0))
 
 func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc: float, axis: Vector3, t0: float, t1: float) -> void:
 	var tw := create_tween()
@@ -823,7 +823,7 @@ func _lift_step(k: float, p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3,
 	var at := from.lerp(to, k)
 	saucer.global_position = at
 	cup.global_position = at
-	p.hand_hold_l(at + Vector3(0, 0.03, 0))
+	p.hand_hold_l(at)
 
 func _lift(p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float) -> void:
 	var tw := create_tween()
@@ -874,9 +874,9 @@ func sip(seat: int, all := false) -> bool:
 		var held: Vector3 = p.to_global(Vector3(sx, 1.0, 0.46))
 		# pull saucer and cup toward us, the other hand takes it and lifts it
 		await _slide_both(sa, cup, home, near, 0.35)
-		await p.hand_to_l(near + Vector3(0, 0.03, 0), 0.3)
+		await p.hand_to_l(p.wrist_for_world(near, p.off_side()), 0.3)
 		await _lift(p, sa, cup, near, held, 0.4)
-		await p.hand_to(held + Vector3(0, 0.05, 0), 0.3)
+		await p.hand_to(p.wrist_for_world(held + Vector3(0, 0.03, 0), p.hand_side()), 0.3)
 		await _carry(p, cup, held, mouth, 0.55, 0.05, axis, 0.0, 1.0)
 		var tw := create_tween()
 		tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
