@@ -18,8 +18,8 @@ var _fingers := {}           # side -> {bone index -> [rest rotation, finger, jo
 var _tween_l: Tween
 var finger_axis := Vector3.RIGHT   # which way the finger joints bend (bone-local)
 var hold_back := {"R": 0.075, "L": 0.07}        # how far behind the held thing the wrist sits
-var hold_lift := {"R": 0.01, "L": 0.02}         # and how far above it
-var hold_side := {"R": 0.0, "L": 0.0}           # sideways shift (towards our own midline is +)
+var hold_lift := {"R": 0.0, "L": 0.02}         # and how far above it
+var hold_side := {"R": 0.03, "L": 0.04}           # sideways shift (towards our own midline is +)
 var curl := {"R": 1.0, "L": 0.6}                # how tight each hand closes
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
