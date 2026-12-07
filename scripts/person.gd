@@ -11,6 +11,12 @@ const CLOTH_N := preload("res://assets/tex/fabric_normal.png")
 var skel: Skeleton3D
 var model: Node3D
 var head := -1
+var _drink := 0.0            # 0 = normal, 1 = cup at the mouth (head tips back, wrist curls)
+var _grip := 0.0             # how tightly the hand is closed around a cup
+var _grip_to := 0.0
+var _fingers := {}           # bone index -> rest rotation
+var _spine_rest := Quaternion.IDENTITY
+var _spine_on := false
 var head_base := Quaternion.IDENTITY
 var clock := 0.0
 var first_person := false   # our own body: head hidden, no cap
@@ -68,6 +74,7 @@ func _ready() -> void:
 	# lean in a little, then look up again
 	_aim("spine03", "neck01", Vector3(0, 1.0, 0.16))
 	_aim("neck01", "head", Vector3(0, 1.0, 0.05))
+	_spine_rest = skel.get_bone_pose_rotation(_bone("spine03"))
 	# put the model so the hips sit on the chair
 	var hips := (_pos("upperleg01L") + _pos("upperleg01R")) * 0.5
 	model.position += HIP - hips
@@ -135,7 +142,14 @@ func _process(delta: float) -> void:
 		_idle_bar()
 	if head >= 0:
 		var turn := Quaternion(Vector3.UP, sin(clock * 0.45) * 0.22 + sin(clock * 1.3) * 0.04)
-		skel.set_bone_pose_rotation(head, turn * head_base)
+		var tip := Quaternion(Vector3.RIGHT, -0.34 * _drink)
+		skel.set_bone_pose_rotation(head, tip * turn * head_base)
+	if _drink > 0.001 or _spine_on:
+		var sp := _bone("spine03")
+		if sp >= 0 and not standing:
+			skel.set_bone_pose_rotation(sp, Quaternion(Vector3.RIGHT, -0.07 * _drink) * _spine_rest)
+		_spine_on = _drink > 0.001
+	_update_grip(delta)
 
 func _bone(n: String) -> int:
 	var want := n.replace(".", "").replace("_", "").to_lower()
@@ -185,7 +199,8 @@ func _reach(s: String, target: Vector3, pole: Vector3) -> void:
 	var elbow := a + dir * x + side * h
 	_aim("upperarm01" + s, "lowerarm01" + s, elbow - a)
 	_aim("lowerarm01" + s, "wrist" + s, a + dir * d - _pos("lowerarm01" + s))
-	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12, 1.0))
+	# the wrist curls up toward the face as the cup nears the mouth
+	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12 + _drink * 1.1, 1.0 - _drink * 0.5))
 
 func _solve(target: Vector3, s: String) -> void:
 	_hand[s] = target
@@ -211,12 +226,15 @@ func hand_to(world: Vector3, time: float) -> void:
 ## Hold the hand at a world position this frame (follows a moving cup).
 func hand_hold(world: Vector3) -> void:
 	_action += 1
+	_grip_to = 1.0
 	if _tween:
 		_tween.kill()
 	_solve(to_local(world), hand_side())
 
 func hand_release() -> void:
 	_action += 1
+	_grip_to = 0.0
+	_drink = 0.0
 	await _glide(_rest[hand_side()], 0.3, _action)
 
 ## Moves the hand. Waits on a timer (not the tween) so that a move which gets
@@ -512,3 +530,28 @@ func sit_now() -> void:
 		_glow.light_energy = 0.35
 	visible = true
 	seated = true
+
+
+## 0..1: how far the cup has travelled toward the mouth (head tips back, wrist curls up).
+func set_drink(k: float) -> void:
+	_drink = k
+
+## Close the fingers around a cup (or open them again).
+func set_grip(on: bool) -> void:
+	_grip_to = 1.0 if on else 0.0
+
+func _update_grip(delta: float) -> void:
+	if is_equal_approx(_grip, _grip_to) and _grip < 0.001:
+		return
+	_grip = move_toward(_grip, _grip_to, delta * 5.0)
+	var s := hand_side()
+	if _fingers.is_empty():
+		for f in range(1, 6):
+			for j in range(1, 4):
+				var b := _bone("finger%d-%d%s" % [f, j, s])
+				if b >= 0:
+					_fingers[b] = [skel.get_bone_pose_rotation(b), f, j]
+	for b in _fingers:
+		var info: Array = _fingers[b]
+		var amount := (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip
+		skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * info[0])

@@ -808,6 +808,7 @@ func _mouth(seat: int) -> Vector3:
 func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, arc: float, axis: Vector3, t0: float, t1: float) -> void:
 	cup.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * arc, 0)
 	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k))) * Basis.from_scale(cup.scale)
+	p.set_drink(lerpf(t0, t1, smoothstep(0.35, 1.0, k)))
 	p.hand_hold(cup.global_position + Vector3(0, 0.05, 0))
 
 func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc: float, axis: Vector3, t0: float, t1: float) -> void:
