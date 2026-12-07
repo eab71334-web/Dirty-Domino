@@ -41,7 +41,6 @@ var owner_npc: Node3D
 var cups := {}      # seat -> drink node on the table
 var sipping := {}   # seat -> true while they are drinking
 var saucers := {}   # seat -> white saucer left on the table while the cup is lifted
-var hole_glass := {}   # seat -> decorative glass sitting in that seat's cup hole
 var fan: Node3D
 var clock_min: Node3D
 var clock_hour: Node3D
@@ -144,15 +143,6 @@ func _table() -> void:
 	table.scale = Vector3(1.0, sy, 1.0)
 	table.position.y = TABLE_Y - 0.984 * sy
 	add_child(table)
-	var tea := _glass(Color(0.55, 0.2, 0.03, 0.85))
-	var saucer := _plain(Color(0.7, 0.7, 0.72), 0.2, 0.6)
-	for seat in HOLE:
-		var g := Node3D.new()
-		g.position = HOLE[seat]
-		add_child(g)
-		_mesh(_cyl(0.045, 0.045, 0.006), saucer, Vector3(0, TABLE_Y + 0.009, 0), g)
-		_mesh(_cyl(0.026, 0.02, 0.065), tea, Vector3(0, TABLE_Y + 0.046, 0), g)
-		hole_glass[seat] = g
 
 # ------------------------------------------------------------------ bar
 
@@ -611,8 +601,6 @@ func clear_cups() -> void:
 		if is_instance_valid(saucers[k]):
 			saucers[k].queue_free()
 	saucers = {}
-	for seat in hole_glass:
-		hole_glass[seat].visible = true
 	for s in cups:
 		if is_instance_valid(cups[s]):
 			cups[s].queue_free()
