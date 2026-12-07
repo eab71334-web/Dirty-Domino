@@ -30,21 +30,19 @@ func _ready() -> void:
 	add_child(cam)
 	cam.current = true
 	cam.fov = 40
-	cam.global_position = p.to_global(Vector3(0.1, 1.25, 1.05))
+	cam.global_position = p.to_global(Vector3(0.0, 1.3, 0.95))
 	cam.look_at(held, Vector3.UP)
-	# [R back, R lift, R side, L back, L lift, L side, L curl]
-	var tries := [[0.075, 0.01, 0.0, 0.07, 0.02, 0.0, 0.6],
-		[0.09, 0.0, 0.0, 0.09, 0.03, 0.0, 0.5],
-		[0.06, 0.02, 0.0, 0.05, 0.04, 0.0, 0.8],
-		[0.075, 0.0, 0.03, 0.07, 0.02, 0.04, 0.6],
-		[0.075, 0.0, -0.03, 0.07, 0.01, -0.04, 0.6],
-		[0.05, 0.03, 0.0, 0.04, 0.05, 0.0, 1.0]]
+	# [R roll, R side, L roll, L side]
+	var tries := [[1.4, -0.06, -1.4, -0.07], [-1.4, -0.06, 1.4, -0.07],
+		[1.4, -0.06, 1.4, -0.07], [-1.4, -0.06, -1.4, -0.07],
+		[0.8, -0.05, -0.8, -0.06], [-0.8, -0.05, 0.8, -0.06]]
 	for i in tries.size():
 		var t: Array = tries[i]
-		p.hold_back = {"R": t[0], "L": t[3]}
-		p.hold_lift = {"R": t[1], "L": t[4]}
-		p.hold_side = {"R": t[2], "L": t[5]}
-		p.curl = {"R": 1.0, "L": t[6]}
+		p.hold_back = {"R": 0.06, "L": 0.05}
+		p.hold_lift = {"R": 0.0, "L": 0.0}
+		p.hold_side = {"R": t[1], "L": t[3]}
+		p.roll = {"R": t[0], "L": t[2]}
+		p.curl = {"R": 1.0, "L": 0.8}
 		p.hand_hold_l(held)
 		p.hand_hold(held + Vector3(0, 0.03, 0))
 		await get_tree().create_timer(0.9).timeout

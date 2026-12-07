@@ -20,7 +20,8 @@ var finger_axis := Vector3.RIGHT   # which way the finger joints bend (bone-loca
 var hold_back := {"R": 0.075, "L": 0.07}        # how far behind the held thing the wrist sits
 var hold_lift := {"R": 0.0, "L": 0.02}         # and how far above it
 var hold_side := {"R": -0.03, "L": -0.03}           # sideways shift (towards our own midline is +)
-var curl := {"R": 1.0, "L": 0.6}                # how tight each hand closes
+var curl := {"R": 1.0, "L": 0.6}
+var roll := {"R": 0.0, "L": 0.0}                # turns the palm sideways so the fingers meet the rim                # how tight each hand closes
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _spine_on := false
@@ -209,6 +210,13 @@ func _reach(s: String, target: Vector3, pole: Vector3) -> void:
 	# the wrist curls up toward the face as the cup nears the mouth
 	var dk := _drink if s == hand_side() else 0.0
 	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12 + dk * 1.1, 1.0 - dk * 0.5))
+	if absf(roll[s]) > 0.001 and _grip_to[s] > 0.0:
+		var w := _bone("wrist" + s)
+		var c := _bone("finger3-1" + s)
+		if w >= 0 and c >= 0:
+			var g := skel.get_bone_global_pose(w)
+			var axis := (g.basis.inverse() * (skel.get_bone_global_pose(c).origin - g.origin)).normalized()
+			skel.set_bone_pose_rotation(w, skel.get_bone_pose_rotation(w) * Quaternion(axis, roll[s]))
 
 func _solve(target: Vector3, s: String) -> void:
 	_hand[s] = target
