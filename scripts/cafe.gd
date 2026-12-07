@@ -40,6 +40,7 @@ var door_light: OmniLight3D
 var owner_npc: Node3D
 var cups := {}      # seat -> drink node on the table
 var sipping := {}   # seat -> true while they are drinking
+var saucers := {}   # seat -> white saucer left on the table while the cup is lifted
 var hole_glass := {}   # seat -> decorative glass sitting in that seat's cup hole
 var fan: Node3D
 var clock_min: Node3D
@@ -503,7 +504,7 @@ func make_drink(kind: String) -> Node3D:
 	var saucer := _lathe([Vector2(0, 0.002), Vector2(0.034, 0.002), Vector2(0.058, 0.012), Vector2(0.06, 0.014), Vector2(0.056, 0.014), Vector2(0.032, 0.007), Vector2(0, 0.007)])
 	match kind:
 		"coffee":
-			_mesh(saucer, china, Vector3.ZERO, d)
+			d.set_meta("saucer", _mesh(saucer, china, Vector3.ZERO, d))
 			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.018, 0.008), Vector2(0.026, 0.02), Vector2(0.032, 0.046), Vector2(0.034, 0.052),
 				Vector2(0.031, 0.052), Vector2(0.029, 0.046), Vector2(0.021, 0.014), Vector2(0, 0.012)]), china, Vector3.ZERO, d)
 			var coffee := _plain(Color(0.2, 0.09, 0.035), 0.15)
@@ -544,7 +545,7 @@ func make_drink(kind: String) -> Node3D:
 			# tea in a little tulip glass with a gold rim, on a saucer
 			var glass := _glass(Color(0.9, 0.95, 1.0, 0.3))
 			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
-			_mesh(saucer, china, Vector3.ZERO, d)
+			d.set_meta("saucer", _mesh(saucer, china, Vector3.ZERO, d))
 			_mesh(_lathe([Vector2(0, 0.008), Vector2(0.02, 0.008), Vector2(0.016, 0.02), Vector2(0.022, 0.04), Vector2(0.031, 0.062), Vector2(0.032, 0.076),
 				Vector2(0.0305, 0.076), Vector2(0.0295, 0.062), Vector2(0.021, 0.04), Vector2(0.0145, 0.02), Vector2(0, 0.015)]), glass, Vector3.ZERO, d)
 			var tea := _plain(Color(0.42, 0.11, 0.01, 0.96), 0.1)
@@ -599,10 +600,17 @@ func set_level(d: Node3D, lv: float) -> void:
 func place_cup(seat: int, drink: Node3D) -> void:
 	if cups.has(seat) and is_instance_valid(cups[seat]):
 		cups[seat].queue_free()
+	if saucers.has(seat) and is_instance_valid(saucers[seat]):
+		saucers[seat].queue_free()
+	saucers.erase(seat)
 	cups[seat] = drink
 
 func clear_cups() -> void:
 	sipping = {}
+	for k in saucers:
+		if is_instance_valid(saucers[k]):
+			saucers[k].queue_free()
+	saucers = {}
 	for seat in hole_glass:
 		hole_glass[seat].visible = true
 	for s in cups:
@@ -832,6 +840,14 @@ func sip(seat: int, all := false) -> bool:
 	sipping[seat] = true
 	var p: Node3D = players[seat]
 	var home := cup.global_position
+	# the white saucer stays on the table; only the cup lifts off it
+	if cup.has_meta("saucer") and not saucers.has(seat):
+		var sa: Node3D = cup.get_meta("saucer")
+		var gt := sa.global_transform
+		sa.get_parent().remove_child(sa)
+		add_child(sa)
+		sa.global_transform = gt
+		saucers[seat] = sa
 	var grip: Vector3 = p.hand_rest_world() + Vector3(0, 0.035, 0)
 	var mouth := _mouth(seat)
 	var face := Vector3(mouth.x - home.x, 0, mouth.z - home.z).normalized()
@@ -846,14 +862,8 @@ func sip(seat: int, all := false) -> bool:
 	tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
 	await get_tree().create_timer(hold + 0.02).timeout
 	await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
-	if left - take <= 0:
-		# empty: the cup goes into the round hole in the corner of the table
-		var hole := HOLE[seat] as Vector3
-		var to := Vector3(hole.x, TABLE_Y + 0.006, hole.z)
-		await _carry(p, cup, grip, to, 0.6, 0.09, axis, 0.0, 0.0)
-		hole_glass[seat].visible = false
-	else:
-		await _carry(p, cup, grip, home, 0.25, 0.0, axis, 0.0, 0.0)
+	# the cup goes back down onto its white saucer (empty or not)
+	await _carry(p, cup, grip, home, 0.3, 0.0, axis, 0.0, 0.0)
 	cup.basis = Basis.from_scale(cup.scale)
 	cup.set_meta("sips", left - take)
 	cup.set_meta("level", lv1)

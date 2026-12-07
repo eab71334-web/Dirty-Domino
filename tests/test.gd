@@ -72,16 +72,17 @@ func _ready() -> void:
 		fails += 1
 	# drinking: one sip leaves two thirds, a long gulp empties the cup
 	if main.cafe.cups.has(0):
+		var start: Vector3 = main.cafe.cups[0].global_position
 		await main.cafe.sip(0, false)
 		if main.cafe.sips_left(0) != 2:
 			fails += 1
 		await main.cafe.sip(0, true)
 		if main.cafe.sips_left(0) != 0 or main.cafe.cups[0].get_meta("level") > 0.01:
 			fails += 1
-		# the empty cup ends up over the corner hole
-		var hole: Vector3 = main.cafe.HOLE[0]
+		# the empty cup is back on its white saucer, which stayed on the table
 		var at: Vector3 = main.cafe.cups[0].global_position
-		if Vector2(at.x - hole.x, at.z - hole.z).length() > 0.02 or main.cafe.hole_glass[0].visible:
+		if at.distance_to(start) > 0.02 or not main.cafe.saucers.has(0) \
+				or main.cafe.saucers[0].global_position.distance_to(start) > 0.02:
 			fails += 1
 	print("RESULT fails=", fails)
 	get_tree().quit(1 if fails > 0 else 0)
