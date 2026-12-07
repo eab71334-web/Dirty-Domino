@@ -17,11 +17,11 @@ var _grip_to := {"L": 0.0, "R": 0.0}
 var _fingers := {}           # side -> {bone index -> [rest rotation, finger, joint]}
 var _tween_l: Tween
 var finger_axis := Vector3.RIGHT   # which way the finger joints bend (bone-local)
-var hold_back := {"R": 0.075, "L": 0.07}        # how far behind the held thing the wrist sits
-var hold_lift := {"R": 0.0, "L": 0.02}         # and how far above it
-var hold_side := {"R": -0.03, "L": -0.03}           # sideways shift (towards our own midline is +)
-var curl := {"R": 1.0, "L": 0.6}
-var roll := {"R": 0.0, "L": 0.0}                # turns the palm sideways so the fingers meet the rim                # how tight each hand closes
+var hold_back := {"R": 0.06, "L": 0.05}        # how far behind the held thing the wrist sits
+var hold_lift := {"R": 0.0, "L": 0.0}         # and how far above it
+var hold_side := {"R": -0.06, "L": -0.07}           # sideways shift (towards our own midline is +)
+var curl := {"R": 1.0, "L": 0.8}
+var roll := {"R": 1.4, "L": -1.4}                # turns the palm sideways so the fingers meet the rim                # how tight each hand closes
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _spine_on := false
