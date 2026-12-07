@@ -553,5 +553,5 @@ func _update_grip(delta: float) -> void:
 					_fingers[b] = [skel.get_bone_pose_rotation(b), f, j]
 	for b in _fingers:
 		var info: Array = _fingers[b]
-		var amount := (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip
-		skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * info[0])
+		var amount: float = (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip
+		skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * (info[0] as Quaternion))
