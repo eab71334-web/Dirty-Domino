@@ -70,7 +70,7 @@ func _ready() -> void:
 	clack.stream = _make_clack()
 	add_child(clack)
 	# recorded sounds are picked up from res://audio/ when present
-	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair", "cup", "ambience", "sip"]:
+	for n in ["slam", "accuse", "sneak", "boom", "haj_start", "caught", "wrong", "door", "step", "chair", "cup", "saucer", "ambience", "sip"]:
 		var path := "res://audio/%s.mp3" % n
 		if ResourceLoader.exists(path):
 			var a := AudioStreamPlayer.new()
@@ -83,6 +83,7 @@ func _ready() -> void:
 		sounds["ambience"].play()
 	cafe.delivered.connect(_on_delivered)
 	cafe.sipped.connect(_on_sipped)
+	cafe.clink.connect(_play_sound)
 	_build_ui()
 	if intro_enabled:
 		_intro()

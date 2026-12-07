@@ -273,6 +273,10 @@ func hand_release() -> void:
 	await _glide(_rest[hand_side()], 0.3, _action)
 
 ## The other hand (holds the saucer while the right hand drinks).
+## World direction pointing out to the given side of the body (right hand: our right).
+func side_dir(s: String) -> Vector3:
+	return global_transform.basis.x.normalized() * (1.0 if _rest[s].x > 0 else -1.0)
+
 func off_side() -> String:
 	return "L" if hand_side() == "R" else "R"
 
