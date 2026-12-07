@@ -5,9 +5,11 @@ extends Node3D
 const TABLE_Y := 0.75
 const Person := preload("res://scripts/person.gd")
 const FONT := preload("res://fonts/DejaVuSans-Bold.ttf")
-const SALEM := preload("res://assets/people/player_salem.glb")
-const HAJ := preload("res://assets/people/player_haj.glb")
-const MUFTAH := preload("res://assets/people/player_muftah.glb")
+const SALEM := preload("res://assets/people/cafe_04.glb")
+const HAJ := preload("res://assets/people/cafe_03.glb")
+const OWNER := preload("res://assets/people/cafe_08.glb")
+const ME := preload("res://assets/people/cafe_02.glb")
+const MUFTAH := preload("res://assets/people/cafe_06.glb")
 const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 const FLOOR_T := preload("res://assets/tex/floor_tile.jpg")
@@ -232,7 +234,7 @@ func _bar() -> void:
 	owner_npc.standing = true
 	owner_npc.cloth_tint = Color(0.85, 0.78, 0.62)
 	owner_npc.position = HOME
-	owner_npc.setup(MUFTAH, Color(0.85, 0.82, 0.74))
+	owner_npc.setup(OWNER, Color(0.85, 0.82, 0.74))
 	add_child(owner_npc)
 	# signs
 	var sign_l := _sign("مقهى الأصحاب", Vector3(1.3, 2.45, BACK_Z + 0.03), 0.0, 78, Color(1.0, 0.8, 0.45))
@@ -430,7 +432,7 @@ func _people() -> void:
 	me.first_person = true
 	me.position = Vector3(0, 0, 1.04)
 	me.rotation.y = PI
-	me.setup(SALEM, Color.BLACK)
+	me.setup(ME, Color.BLACK)
 	add_child(me)
 	players[0] = me
 	# two regulars at their own little table, back-left
