@@ -869,7 +869,7 @@ func sip(seat: int, all := false) -> bool:
 	var lv1: float = maxf(0.0, lv0 - take / 3.0)
 	var hold := 0.5 if not all else 1.4
 	if sa != null:
-		var sx := -0.12 if p.hand_side() == "R" else 0.12
+		var sx := -0.05 if p.hand_side() == "R" else 0.05
 		var near: Vector3 = p.to_global(Vector3(sx, TABLE_Y + 0.004, 0.5))
 		var held: Vector3 = p.to_global(Vector3(sx, 1.0, 0.46))
 		# pull saucer and cup toward us, the other hand takes it and lifts it
