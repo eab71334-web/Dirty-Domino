@@ -16,6 +16,7 @@ var _grip := {"L": 0.0, "R": 0.0}      # how tightly each hand is closed around 
 var _grip_to := {"L": 0.0, "R": 0.0}
 var _fingers := {}           # side -> {bone index -> [rest rotation, finger, joint]}
 var _tween_l: Tween
+var finger_axis := Vector3.RIGHT   # which way the finger joints bend (bone-local)
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _spine_on := false
@@ -595,4 +596,4 @@ func _update_grip(delta: float) -> void:
 		for b in _fingers[s]:
 			var info: Array = _fingers[s][b]
 			var amount: float = (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip[s]
-			skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * (info[0] as Quaternion))
+			skel.set_bone_pose_rotation(b, Quaternion(finger_axis, amount) * (info[0] as Quaternion))
