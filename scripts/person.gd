@@ -12,9 +12,11 @@ var skel: Skeleton3D
 var model: Node3D
 var head := -1
 var _drink := 0.0            # 0 = normal, 1 = cup at the mouth (head tips back, wrist curls)
-var _grip := 0.0             # how tightly the hand is closed around a cup
-var _grip_to := 0.0
-var _fingers := {}           # bone index -> rest rotation
+var _grip := {"L": 0.0, "R": 0.0}      # how tightly each hand is closed around something
+var _grip_to := {"L": 0.0, "R": 0.0}
+var _fingers := {}           # side -> {bone index -> [rest rotation, finger, joint]}
+var _tween_l: Tween
+var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _spine_on := false
 var head_base := Quaternion.IDENTITY
@@ -200,7 +202,8 @@ func _reach(s: String, target: Vector3, pole: Vector3) -> void:
 	_aim("upperarm01" + s, "lowerarm01" + s, elbow - a)
 	_aim("lowerarm01" + s, "wrist" + s, a + dir * d - _pos("lowerarm01" + s))
 	# the wrist curls up toward the face as the cup nears the mouth
-	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12 + _drink * 1.1, 1.0 - _drink * 0.5))
+	var dk := _drink if s == hand_side() else 0.0
+	_aim("wrist" + s, "finger3-1" + s, Vector3(0, -0.12 + dk * 1.1, 1.0 - dk * 0.5))
 
 func _solve(target: Vector3, s: String) -> void:
 	_hand[s] = target
@@ -226,16 +229,52 @@ func hand_to(world: Vector3, time: float) -> void:
 ## Hold the hand at a world position this frame (follows a moving cup).
 func hand_hold(world: Vector3) -> void:
 	_action += 1
-	_grip_to = 1.0
+	_grip_to["R"] = 1.0
 	if _tween:
 		_tween.kill()
 	_solve(to_local(world), hand_side())
 
 func hand_release() -> void:
 	_action += 1
-	_grip_to = 0.0
+	_grip_to["R"] = 0.0
 	_drink = 0.0
 	await _glide(_rest[hand_side()], 0.3, _action)
+
+## The other hand (holds the saucer while the right hand drinks).
+func off_side() -> String:
+	return "L" if hand_side() == "R" else "R"
+
+func hand_to_l(world: Vector3, time: float) -> void:
+	_action_l += 1
+	var mine := _action_l
+	var s := off_side()
+	if _tween_l:
+		_tween_l.kill()
+	var from: Vector3 = _hand[s]
+	var to := to_local(world)
+	_tween_l = create_tween()
+	_tween_l.tween_method(func(k: float): _solve(from.lerp(to, k), s), 0.0, 1.0, time) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await get_tree().create_timer(time + 0.02).timeout
+
+func hand_hold_l(world: Vector3) -> void:
+	_action_l += 1
+	_grip_to[off_side()] = 1.0
+	if _tween_l:
+		_tween_l.kill()
+	_solve(to_local(world), off_side())
+
+func hand_release_l() -> void:
+	_grip_to[off_side()] = 0.0
+	var s := off_side()
+	if _tween_l:
+		_tween_l.kill()
+	var from: Vector3 = _hand[s]
+	var to: Vector3 = _rest[s]
+	_tween_l = create_tween()
+	_tween_l.tween_method(func(k: float): _solve(from.lerp(to, k), s), 0.0, 1.0, 0.3) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await get_tree().create_timer(0.32).timeout
 
 ## Moves the hand. Waits on a timer (not the tween) so that a move which gets
 ## interrupted by a newer one still returns to its caller.
@@ -538,20 +577,22 @@ func set_drink(k: float) -> void:
 
 ## Close the fingers around a cup (or open them again).
 func set_grip(on: bool) -> void:
-	_grip_to = 1.0 if on else 0.0
+	_grip_to[hand_side()] = 1.0 if on else 0.0
 
 func _update_grip(delta: float) -> void:
-	if is_equal_approx(_grip, _grip_to) and _grip < 0.001:
-		return
-	_grip = move_toward(_grip, _grip_to, delta * 5.0)
-	var s := hand_side()
-	if _fingers.is_empty():
-		for f in range(1, 6):
-			for j in range(1, 4):
-				var b := _bone("finger%d-%d%s" % [f, j, s])
-				if b >= 0:
-					_fingers[b] = [skel.get_bone_pose_rotation(b), f, j]
-	for b in _fingers:
-		var info: Array = _fingers[b]
-		var amount: float = (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip
-		skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * (info[0] as Quaternion))
+	for s in ["L", "R"]:
+		if is_equal_approx(_grip[s], _grip_to[s]) and _grip[s] < 0.001:
+			continue
+		_grip[s] = move_toward(_grip[s], _grip_to[s], delta * 5.0)
+		if not _fingers.has(s):
+			var d := {}
+			for f in range(1, 6):
+				for j in range(1, 4):
+					var b := _bone("finger%d-%d%s" % [f, j, s])
+					if b >= 0:
+						d[b] = [skel.get_bone_pose_rotation(b), f, j]
+			_fingers[s] = d
+		for b in _fingers[s]:
+			var info: Array = _fingers[s][b]
+			var amount: float = (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip[s]
+			skel.set_bone_pose_rotation(b, Quaternion(Vector3.RIGHT, amount) * (info[0] as Quaternion))

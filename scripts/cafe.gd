@@ -819,7 +819,30 @@ func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc
 func _level_step(k: float, cup: Node3D, a: float, b: float) -> void:
 	set_level(cup, lerpf(a, b, k))
 
+func _lift_step(k: float, p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3) -> void:
+	var at := from.lerp(to, k)
+	saucer.global_position = at
+	cup.global_position = at
+	p.hand_hold_l(at + Vector3(0, 0.03, 0))
+
+func _lift(p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float) -> void:
+	var tw := create_tween()
+	tw.tween_method(_lift_step.bind(p, saucer, cup, from, to), 0.0, 1.0, time)
+	await get_tree().create_timer(time + 0.02).timeout
+
+func _slide_pair(k: float, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3) -> void:
+	var at := from.lerp(to, k)
+	saucer.global_position = at
+	cup.global_position = at
+
+func _slide_both(saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float) -> void:
+	var tw := create_tween()
+	tw.tween_method(_slide_pair.bind(saucer, cup, from, to), 0.0, 1.0, time)
+	await get_tree().create_timer(time + 0.02).timeout
+
 ## One sip (a third of the cup), or the whole thing at once. False if nothing to drink.
+## The saucer is lifted in the off hand, the right hand takes the cup off it to drink,
+## puts it back on the saucer, and the saucer goes back down on the table.
 func sip(seat: int, all := false) -> bool:
 	if is_sipping(seat) or sips_left(seat) <= 0:
 		return false
@@ -829,30 +852,50 @@ func sip(seat: int, all := false) -> bool:
 	sipping[seat] = true
 	var p: Node3D = players[seat]
 	var home := cup.global_position
-	# the white saucer stays on the table; only the cup lifts off it
-	if cup.has_meta("saucer") and not saucers.has(seat):
-		var sa: Node3D = cup.get_meta("saucer")
+	var sa: Node3D = null
+	if saucers.has(seat) and is_instance_valid(saucers[seat]):
+		sa = saucers[seat]
+	elif cup.has_meta("saucer"):
+		sa = cup.get_meta("saucer")
 		var gt := sa.global_transform
 		sa.get_parent().remove_child(sa)
 		add_child(sa)
 		sa.global_transform = gt
 		saucers[seat] = sa
-	var grip: Vector3 = p.hand_rest_world() + Vector3(0, 0.035, 0)
 	var mouth := _mouth(seat)
 	var face := Vector3(mouth.x - home.x, 0, mouth.z - home.z).normalized()
 	var axis := Vector3.UP.cross(face)
 	var lv0: float = cup.get_meta("level")
 	var lv1: float = maxf(0.0, lv0 - take / 3.0)
-	await p.hand_to(home + Vector3(0, 0.05, 0), 0.3)
-	await _carry(p, cup, home, grip, 0.25, 0.0, axis, 0.0, 0.0)
-	await _carry(p, cup, grip, mouth, 0.55, 0.05, axis, 0.0, 1.0)
 	var hold := 0.5 if not all else 1.4
-	var tw := create_tween()
-	tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
-	await get_tree().create_timer(hold + 0.02).timeout
-	await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
-	# the cup goes back down onto its white saucer (empty or not)
-	await _carry(p, cup, grip, home, 0.3, 0.0, axis, 0.0, 0.0)
+	if sa != null:
+		var sx := -0.12 if p.hand_side() == "R" else 0.12
+		var near: Vector3 = p.to_global(Vector3(sx, TABLE_Y + 0.004, 0.5))
+		var held: Vector3 = p.to_global(Vector3(sx, 1.0, 0.46))
+		# pull saucer and cup toward us, the other hand takes it and lifts it
+		await _slide_both(sa, cup, home, near, 0.35)
+		await p.hand_to_l(near + Vector3(0, 0.03, 0), 0.3)
+		await _lift(p, sa, cup, near, held, 0.4)
+		await p.hand_to(held + Vector3(0, 0.05, 0), 0.3)
+		await _carry(p, cup, held, mouth, 0.55, 0.05, axis, 0.0, 1.0)
+		var tw := create_tween()
+		tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
+		await get_tree().create_timer(hold + 0.02).timeout
+		await _carry(p, cup, mouth, held, 0.5, 0.05, axis, 1.0, 0.0)
+		p.hand_release()
+		await _lift(p, sa, cup, held, near, 0.4)
+		await p.hand_release_l()
+		await _slide_both(sa, cup, near, home, 0.35)
+	else:
+		var grip: Vector3 = p.hand_rest_world() + Vector3(0, 0.035, 0)
+		await p.hand_to(home + Vector3(0, 0.05, 0), 0.3)
+		await _carry(p, cup, home, grip, 0.25, 0.0, axis, 0.0, 0.0)
+		await _carry(p, cup, grip, mouth, 0.55, 0.05, axis, 0.0, 1.0)
+		var tw2 := create_tween()
+		tw2.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
+		await get_tree().create_timer(hold + 0.02).timeout
+		await _carry(p, cup, mouth, grip, 0.5, 0.05, axis, 1.0, 0.0)
+		await _carry(p, cup, grip, home, 0.3, 0.0, axis, 0.0, 0.0)
 	cup.basis = Basis.from_scale(cup.scale)
 	cup.set_meta("sips", left - take)
 	cup.set_meta("level", lv1)
