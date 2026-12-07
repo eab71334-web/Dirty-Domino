@@ -24,7 +24,7 @@ func _ready() -> void:
 	cafe.add_child(sa)
 	sa.global_transform = gt
 	sa.global_position = held
-	p.hand_hold_l(held)
+	p.hand_hold_l(held + Vector3(0, 0.012, 0), 0.062)
 	p.hand_hold(held + Vector3(0, 0.03, 0))
 	var cam := Camera3D.new()
 	add_child(cam)
@@ -38,8 +38,8 @@ func _ready() -> void:
 		var t: Array = tries[i]
 		p.hold_back = {"R": t[1], "L": 0.05}
 		p.roll = {"R": t[0], "L": -1.4}
-		p.hand_hold_l(held)
-		p.hand_hold(d.global_transform * cafe.HANDLE)
+		p.hand_hold_l(held + Vector3(0, 0.012, 0), 0.062)
+		p.hand_hold(d.global_transform * Vector3(0, 0.03, 0), 0.04)
 		await get_tree().create_timer(0.9).timeout
 		await _snap("hand_%d" % i)
 	get_tree().quit()

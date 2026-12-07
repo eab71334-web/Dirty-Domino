@@ -14,7 +14,15 @@ var head := -1
 var _drink := 0.0            # 0 = normal, 1 = cup at the mouth (head tips back, wrist curls)
 var _grip := {"L": 0.0, "R": 0.0}      # how tightly each hand is closed around something
 var _grip_to := {"L": 0.0, "R": 0.0}
-var _fingers := {}           # side -> {bone index -> [rest rotation, finger, joint]}
+# Hand grip, ported from Sabak Engine's IK layer: curl axes come from the rest pose, the palm
+# is turned onto the object, and every fingertip is curled until it meets the object's sphere.
+const CURL_MAX := [[0.55, 0.75, 0.7], [1.15, 1.45, 1.1], [1.2, 1.5, 1.15], [1.2, 1.5, 1.1], [1.15, 1.4, 1.05]]
+var _fg := {}                # side -> {ids, axis, base, tip, palm}
+var _curl_goal := {"L": [0.0, 0.0, 0.0, 0.0, 0.0], "R": [0.0, 0.0, 0.0, 0.0, 0.0]}
+var _curl_now := {"L": [0.0, 0.0, 0.0, 0.0, 0.0], "R": [0.0, 0.0, 0.0, 0.0, 0.0]}
+var _gc := {"L": Vector3.ZERO, "R": Vector3.ZERO}   # grab centre (person space)
+var _gr := {"L": 0.04, "R": 0.04}                  # grab radius
+var _gon := {"L": false, "R": false}
 var _tween_l: Tween
 var finger_axis := Vector3.RIGHT   # which way the finger joints bend (bone-local)
 var hold_back := {"R": 0.05, "L": 0.05}        # how far behind the held thing the wrist sits
@@ -250,16 +258,17 @@ func _wrist_for(local: Vector3, s: String) -> Vector3:
 func wrist_for_world(world: Vector3, s: String) -> Vector3:
 	return to_global(_wrist_for(to_local(world), s))
 
-func hand_hold(world: Vector3) -> void:
+func hand_hold(world: Vector3, radius := 0.04) -> void:
 	_action += 1
 	_grip_to["R"] = 1.0
 	if _tween:
 		_tween.kill()
-	_solve(_wrist_for(to_local(world), hand_side()), hand_side())
+	_grab_at(to_local(world), radius, hand_side())
 
 func hand_release() -> void:
 	_action += 1
 	_grip_to["R"] = 0.0
+	_gon["R"] = false
 	_drink = 0.0
 	await _glide(_rest[hand_side()], 0.3, _action)
 
@@ -280,15 +289,16 @@ func hand_to_l(world: Vector3, time: float) -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await get_tree().create_timer(time + 0.02).timeout
 
-func hand_hold_l(world: Vector3) -> void:
+func hand_hold_l(world: Vector3, radius := 0.062) -> void:
 	_action_l += 1
 	_grip_to[off_side()] = 1.0
 	if _tween_l:
 		_tween_l.kill()
-	_solve(_wrist_for(to_local(world), off_side()), off_side())
+	_grab_at(to_local(world), radius, off_side())
 
 func hand_release_l() -> void:
 	_grip_to[off_side()] = 0.0
+	_gon[off_side()] = false
 	var s := off_side()
 	if _tween_l:
 		_tween_l.kill()
@@ -602,20 +612,115 @@ func set_drink(k: float) -> void:
 func set_grip(on: bool) -> void:
 	_grip_to[hand_side()] = 1.0 if on else 0.0
 
+## Per-finger curl axes and tip positions from the rest pose (as Sabak Engine's ikSetup does).
+func _fg_setup(s: String) -> Dictionary:
+	if _fg.has(s):
+		return _fg[s]
+	var ids := []
+	for f in 5:
+		var row := []
+		for j in 3:
+			row.append(_bone("finger%d-%d%s" % [f + 1, j + 1, s]))
+		ids.append(row)
+	var wr := _bone("wrist" + s)
+	var ok := wr >= 0
+	for f in 5:
+		for j in 3:
+			if ids[f][j] < 0:
+				ok = false
+	if not ok:
+		_fg[s] = {}
+		return _fg[s]
+	var mid: Vector3 = skel.get_bone_global_rest(ids[2][0]).origin
+	var axis := []
+	var base := {}
+	var tip := []
+	for f in 5:
+		var row := []
+		for j in 3:
+			var id: int = ids[f][j]
+			var r := skel.get_bone_global_rest(id)
+			var d: Vector3
+			if j < 2:
+				d = skel.get_bone_global_rest(ids[f][j + 1]).origin - r.origin
+			else:
+				d = r.origin - skel.get_bone_global_rest(ids[f][1]).origin
+			d = d.normalized() if d.length() > 1e-6 else Vector3.RIGHT
+			var nrm := Vector3(0, -1, 0)
+			if f == 0:
+				var ac := mid - r.origin
+				ac -= d * ac.dot(d)
+				if ac.length() > 1e-6:
+					nrm = (nrm * 0.6 + ac.normalized() * 0.6).normalized()
+			var ax := d.cross(nrm)
+			ax = ax.normalized() if ax.length() > 1e-6 else Vector3(0, 0, 1)
+			row.append(r.basis.inverse() * ax)
+			base[id] = skel.get_bone_pose_rotation(id)
+		axis.append(row)
+		var r3 := skel.get_bone_global_rest(ids[f][2])
+		var r2 := skel.get_bone_global_rest(ids[f][1])
+		tip.append(r3.basis.inverse() * ((r3.origin - r2.origin) * 0.85))
+	_fg[s] = {"ids": ids, "axis": axis, "base": base, "tip": tip,
+		"palm": skel.get_bone_global_rest(wr).basis.inverse() * Vector3(0, -1, 0)}
+	return _fg[s]
+
+func _tip_at(s: String, f: int, c: float) -> Vector3:
+	var fg: Dictionary = _fg[s]
+	var cur := skel.get_bone_global_pose(skel.get_bone_parent(fg.ids[f][0]))
+	for j in 3:
+		var id: int = fg.ids[f][j]
+		var q: Quaternion = (fg.base[id] as Quaternion) * Quaternion(fg.axis[f][j], CURL_MAX[f][j] * c)
+		cur = cur * Transform3D(Basis(q) * Basis.from_scale(skel.get_bone_pose_scale(id)), skel.get_bone_pose_position(id))
+	return _to_me() * (cur * (fg.tip[f] as Vector3))
+
+## Put the palm against an object (a sphere), then curl each finger until its tip touches it.
+func _grab_at(centre: Vector3, radius: float, s: String) -> void:
+	var fg := _fg_setup(s)
+	if fg.is_empty():
+		_solve(_wrist_for(centre, s), s)
+		return
+	_gc[s] = centre
+	_gr[s] = radius
+	_gon[s] = true
+	_solve(_wrist_for(centre, s), s)   # first pass: gives the hand its orientation
+	var wp := skel.get_bone_global_pose(_bone("wrist" + s))
+	var pn: Vector3 = (_to_me().basis * (wp.basis * (fg.palm as Vector3))).normalized()
+	var kn: Vector3 = _to_me().basis * (skel.get_bone_global_pose(fg.ids[2][0]).origin - wp.origin)
+	_solve(centre - pn * radius - kn * 0.55, s)
+	for f in 5:
+		var goal := 0.0
+		if (_tip_at(s, f, 0.0) - centre).length() <= radius:
+			goal = 0.0
+		elif (_tip_at(s, f, 1.0) - centre).length() > radius + 0.03:
+			goal = 0.72
+		else:
+			var lo := 0.0
+			var hi := 1.0
+			for it in 7:
+				var m := (lo + hi) * 0.5
+				if (_tip_at(s, f, m) - centre).length() > radius:
+					lo = m
+				else:
+					hi = m
+			goal = minf(1.0, hi * 1.04)
+		_curl_goal[s][f] = goal
+
 func _update_grip(delta: float) -> void:
 	for s in ["L", "R"]:
-		if is_equal_approx(_grip[s], _grip_to[s]) and _grip[s] < 0.001:
+		var busy := false
+		for f in 5:
+			var g: float = _curl_goal[s][f] if _gon[s] else 0.0
+			if absf(g - _curl_now[s][f]) > 0.002 or _curl_now[s][f] > 0.002:
+				busy = true
+		if not busy:
 			continue
-		_grip[s] = move_toward(_grip[s], _grip_to[s], delta * 5.0)
-		if not _fingers.has(s):
-			var d := {}
-			for f in range(1, 6):
-				for j in range(1, 4):
-					var b := _bone("finger%d-%d%s" % [f, j, s])
-					if b >= 0:
-						d[b] = [skel.get_bone_pose_rotation(b), f, j]
-			_fingers[s] = d
-		for b in _fingers[s]:
-			var info: Array = _fingers[s][b]
-			var amount: float = (0.55 if info[1] == 1 else 0.75) * (0.7 + 0.2 * info[2]) * _grip[s] * curl[s]
-			skel.set_bone_pose_rotation(b, Quaternion(finger_axis, amount) * (info[0] as Quaternion))
+		var fg := _fg_setup(s)
+		if fg.is_empty():
+			continue
+		var a := 1.0 - exp(-delta * (16.0 if _gon[s] else 7.0))
+		for f in 5:
+			var g: float = _curl_goal[s][f] if _gon[s] else 0.0
+			_curl_now[s][f] += (g - _curl_now[s][f]) * a
+			for j in 3:
+				var id: int = fg.ids[f][j]
+				skel.set_bone_pose_rotation(id, (fg.base[id] as Quaternion) * Quaternion(fg.axis[f][j], CURL_MAX[f][j] * _curl_now[s][f]))
