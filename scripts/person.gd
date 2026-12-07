@@ -258,12 +258,13 @@ func _wrist_for(local: Vector3, s: String) -> Vector3:
 func wrist_for_world(world: Vector3, s: String) -> Vector3:
 	return to_global(_wrist_for(to_local(world), s))
 
-func hand_hold(world: Vector3, radius := 0.04) -> void:
+## Returns how far (world) the hand ended up from the wanted spot, so the held thing can follow it.
+func hand_hold(world: Vector3, radius := 0.04) -> Vector3:
 	_action += 1
 	_grip_to["R"] = 1.0
 	if _tween:
 		_tween.kill()
-	_grab_at(to_local(world), radius, hand_side())
+	return global_transform.basis * _grab_at(to_local(world), radius, hand_side())
 
 func hand_release() -> void:
 	_action += 1
@@ -293,12 +294,12 @@ func hand_to_l(world: Vector3, time: float) -> void:
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await get_tree().create_timer(time + 0.02).timeout
 
-func hand_hold_l(world: Vector3, radius := 0.062) -> void:
+func hand_hold_l(world: Vector3, radius := 0.062) -> Vector3:
 	_action_l += 1
 	_grip_to[off_side()] = 1.0
 	if _tween_l:
 		_tween_l.kill()
-	_grab_at(to_local(world), radius, off_side())
+	return global_transform.basis * _grab_at(to_local(world), radius, off_side())
 
 func hand_release_l() -> void:
 	_grip_to[off_side()] = 0.0
@@ -678,11 +679,11 @@ func _tip_at(s: String, f: int, c: float) -> Vector3:
 	return _to_me() * (cur * (fg.tip[f] as Vector3))
 
 ## Put the palm against an object (a sphere), then curl each finger until its tip touches it.
-func _grab_at(centre: Vector3, radius: float, s: String) -> void:
+func _grab_at(centre: Vector3, radius: float, s: String) -> Vector3:
 	var fg := _fg_setup(s)
 	if fg.is_empty():
 		_solve(_wrist_for(centre, s), s)
-		return
+		return Vector3.ZERO
 	_gc[s] = centre
 	_gr[s] = radius
 	_gon[s] = true
@@ -691,6 +692,12 @@ func _grab_at(centre: Vector3, radius: float, s: String) -> void:
 	var pn: Vector3 = (_to_me().basis * (wp.basis * (fg.palm as Vector3))).normalized()
 	var kn: Vector3 = _to_me().basis * (skel.get_bone_global_pose(fg.ids[2][0]).origin - wp.origin)
 	_solve(centre - pn * radius - kn * 0.55, s)
+	# where the hand really is (the arm may not reach): what we hold must follow the hand
+	var wp2 := skel.get_bone_global_pose(_bone("wrist" + s))
+	var pn2: Vector3 = (_to_me().basis * (wp2.basis * (fg.palm as Vector3))).normalized()
+	var kn2: Vector3 = _to_me().basis * (skel.get_bone_global_pose(fg.ids[2][0]).origin - wp2.origin)
+	var got: Vector3 = _to_me() * wp2.origin + kn2 * 0.55 + pn2 * radius
+	var miss := got - centre
 	for f in 5:
 		var goal := 0.0
 		if (_tip_at(s, f, 0.0) - centre).length() <= radius:
@@ -708,6 +715,7 @@ func _grab_at(centre: Vector3, radius: float, s: String) -> void:
 					hi = m
 			goal = minf(1.0, hi * 1.04)
 		_curl_goal[s][f] = goal
+	return miss
 
 func _update_grip(delta: float) -> void:
 	for s in ["L", "R"]:

@@ -833,7 +833,7 @@ func _carry_step(k: float, p: Node3D, cup: Node3D, from: Vector3, to: Vector3, a
 	var yaw: float = cup.get_meta("yaw", 0.0)
 	cup.basis = Basis(axis, lerpf(t0, t1, smoothstep(0.35, 1.0, k)) * 0.75) * Basis(Vector3.UP, yaw) * Basis.from_scale(cup.scale)
 	p.set_drink(lerpf(t0, t1, smoothstep(0.35, 1.0, k)))
-	p.hand_hold(cup.global_transform * HANDLE, 0.02)
+	cup.global_position += p.hand_hold(cup.global_transform * HANDLE, 0.02)   # the cup follows the hand
 
 func _carry(p: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float, arc: float, axis: Vector3, t0: float, t1: float) -> void:
 	var tw := create_tween()
@@ -845,9 +845,9 @@ func _level_step(k: float, cup: Node3D, a: float, b: float) -> void:
 
 func _lift_step(k: float, p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3) -> void:
 	var at := from.lerp(to, k)
-	saucer.global_position = at
-	cup.global_position = at
-	p.hand_hold_l(at + p.side_dir(p.off_side()) * 0.058 + Vector3(0, 0.017, 0), 0.02)
+	var miss: Vector3 = p.hand_hold_l(at + p.side_dir(p.off_side()) * 0.058 + Vector3(0, 0.017, 0), 0.02)
+	saucer.global_position = at + miss   # the saucer follows the hand
+	cup.global_position = at + miss
 
 func _lift(p: Node3D, saucer: Node3D, cup: Node3D, from: Vector3, to: Vector3, time: float) -> void:
 	var tw := create_tween()
@@ -900,18 +900,20 @@ func sip(seat: int, all := false) -> bool:
 		await _slide_both(sa, cup, home, near, 0.35)
 		await p.hand_to_l(p.wrist_for_world(near + p.side_dir(p.off_side()) * 0.058 + Vector3(0, 0.017, 0), p.off_side()), 0.3)
 		await _lift(p, sa, cup, near, held, 0.4)
+		held = sa.global_position
 		await p.hand_to(p.wrist_for_world(held + cup.global_transform.basis * HANDLE, p.hand_side()), 0.3)
 		await _carry(p, cup, held, mouth, 0.55, 0.05, axis, 0.0, 1.0)
 		var tw := create_tween()
 		tw.tween_method(_level_step.bind(cup, lv0, lv1), 0.0, 1.0, hold)
 		await get_tree().create_timer(hold + 0.02).timeout
 		await _carry(p, cup, mouth, held, 0.5, 0.05, axis, 1.0, 0.0)
+		cup.global_position = held   # settles onto the saucer
 		clink.emit("cup")
 		p.hand_release()
 		await _lift(p, sa, cup, held, near, 0.4)
 		clink.emit("saucer")
 		await p.hand_release_l()
-		await _slide_both(sa, cup, near, home, 0.35)
+		await _slide_both(sa, cup, sa.global_position, home, 0.35)
 	else:
 		var grip: Vector3 = p.hand_rest_world() + Vector3(0, 0.035, 0)
 		await p.hand_to(home + Vector3(0, 0.05, 0), 0.3)
