@@ -50,6 +50,8 @@ var clock_min: Node3D
 var clock_hour: Node3D
 var clock_sec: Node3D
 var spot: SpotLight3D
+var pools: Array = []
+var _dip := 0.0
 var bulbs: Array = []
 var _t := 0.0
 var _last_sec := -1
@@ -70,14 +72,21 @@ func _ready() -> void:
 	_bar()
 	_decor()
 	_lights()
+	_atmosphere()
 	_people()
 
 func _process(delta: float) -> void:
 	_t += delta
+	# lamps breathe; now and then the old wiring dips for a blink
+	_dip = maxf(0.0, _dip - delta * 6.0)
+	if randf() < delta * 0.12:
+		_dip = randf_range(0.25, 0.5)
+	for i in pools.size():
+		pools[i].light_energy = 0.45 * (1.0 + 0.06 * sin(_t * 2.1 + i * 2.0) - _dip * 0.6)
+	if spot:
+		spot.light_energy = (0.8 + sin(_t * 9.0) * 0.01 + sin(_t * 23.0) * 0.008) * (1.0 - _dip * 0.35)
 	if fan:
 		fan.rotation.y += delta * 1.6
-	if spot:
-		spot.light_energy = 0.8 + sin(_t * 9.0) * 0.01 + sin(_t * 23.0) * 0.008
 	for i in bulbs.size():
 		bulbs[i].emission_energy_multiplier = 1.7 + 0.5 * sin(_t * 1.8 + i * 1.7)
 	var now := Time.get_time_dict_from_system()
@@ -413,11 +422,69 @@ func _lights() -> void:
 		o.light_energy = 0.45
 		o.light_specular = 0.1
 		add_child(o)
+		pools.append(o)
 		var lamp := _plain(Color(1, 0.8, 0.5), 0.5)
 		lamp.emission_enabled = true
 		lamp.emission = Color(1, 0.72, 0.4)
 		sphere(0.05, p + Vector3(0, 0.12, 0), lamp).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cylinder(0.003, 0.003, 0.6, p + Vector3(0, 0.45, 0), _plain(Color(0.05, 0.05, 0.05), 0.8))
+
+# ------------------------------------------------------------------ air
+
+## Dust in the lamp light, a faint light shaft over the table, cigarette smoke at the back.
+func _atmosphere() -> void:
+	# dust motes
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.008, 0.008)
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dm.albedo_color = Color(1.0, 0.9, 0.7, 0.55)
+	quad.material = dm
+	var dust := CPUParticles3D.new()
+	dust.mesh = quad
+	dust.amount = 36
+	dust.lifetime = 9.0
+	dust.preprocess = 9.0
+	dust.position = Vector3(0, 1.25, 0)
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(1.5, 0.55, 1.3)
+	dust.direction = Vector3(0.3, 0.2, 0.1)
+	dust.spread = 180.0
+	dust.initial_velocity_min = 0.005
+	dust.initial_velocity_max = 0.03
+	dust.gravity = Vector3(0.004, -0.002, 0.001)
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dust)
+	# light shaft under the hanging lamp
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.03
+	cone.bottom_radius = 0.75
+	cone.height = 1.0
+	cone.radial_segments = 24
+	cone.rings = 1
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sm.albedo_color = Color(1.0, 0.8, 0.5, 0.035)
+	var shaft := MeshInstance3D.new()
+	shaft.mesh = cone
+	shaft.material_override = sm
+	shaft.position = Vector3(0, 1.22, 0)
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shaft)
+	# cigarette smoke drifting over the back customers' table
+	var smoke := _steam_node(Vector3(-1.3, 0.95, -2.3), 3.2, 8)
+	smoke.lifetime = 6.0
+	smoke.preprocess = 6.0
+	smoke.initial_velocity_max = 0.05
+	smoke.gravity = Vector3(0.015, 0.02, 0.0)
+	smoke.color = Color(0.8, 0.8, 0.85, 0.35)
+	add_child(smoke)
 
 # ------------------------------------------------------------------ people
 

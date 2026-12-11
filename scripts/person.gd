@@ -280,7 +280,8 @@ func _update_face(delta: float) -> void:
 			cur = lerpf(cur, want[n], 1.0 - exp(-delta * rate))
 			_fv[n] = cur
 			mi.set_blend_shape_value(f[1][n], cur)
-(n: String) -> int:
+
+func _bone(n: String) -> int:
 	var want := n.replace(".", "").replace("_", "").to_lower()
 	for i in skel.get_bone_count():
 		if skel.get_bone_name(i).replace(".", "").replace("_", "").to_lower() == want:
