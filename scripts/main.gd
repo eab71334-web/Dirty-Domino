@@ -219,7 +219,7 @@ func new_game() -> void:
 	selected = Vector2i(-1, -1)
 	again.visible = false
 	side_box.visible = false
-	_play_sound("haj_start")
+	_voice(2, "haj_start", "smug")
 	_next_turn()
 
 func _show_hand() -> void:
@@ -321,6 +321,8 @@ func _ai_tricks(p: int, id: int) -> void:
 		if rules.hide_tile(p, heavy):
 			cheated[p] = true
 			_play_sound("sneak")
+			cafe.players[p].express("nervous", 2.5)
+			cafe.players[p].look_at_world(cafe.players[(p + 1) % 4].global_position + Vector3(0, 1.3, 0), 1.2)
 			await cafe.players[p].sneak()
 			if id == game_id:
 				_status("دور %s..." % NAMES[p])
@@ -359,7 +361,10 @@ func accuse(by: int, who: int) -> void:
 	judging = true
 	accuse_box.visible = false
 	side_box.visible = false
-	_play_sound("accuse")
+	_voice(by, "accuse", "angry")
+	var accused = cafe.players[who]
+	accused.express("nervous" if cheated[who] else "surprised", 3.0)
+	accused.look_at_world(cafe.players[by].global_position + Vector3(0, 1.3, 0), 2.5)
 	_status("%s يضرب الطاولة: %s غشاش!" % [NAMES[by], NAMES[who]])
 	await cafe.players[by].slam(Vector3(0, Cafe.TABLE_Y, 0) + cafe.players[by].position * 0.3, _bang)
 	await get_tree().create_timer(0.5).timeout
@@ -368,7 +373,7 @@ func accuse(by: int, who: int) -> void:
 	var right: bool = cheated[who]
 	if not right and by == 0 and shield:
 		shield = false
-		_play_sound("wrong")
+		_voice(by, "wrong", "sad")
 		_status("غلط! بس القهوة حمتك من العقوبة")
 		await get_tree().create_timer(1.6).timeout
 		if id != game_id:
@@ -382,7 +387,8 @@ func accuse(by: int, who: int) -> void:
 	var msg := ("صح! %s كان يغش" if right else "غلط! %s بريء") % NAMES[who]
 	if right:
 		cheated[who] = false
-	_play_sound("caught" if right else "wrong")
+	_voice(by, "caught" if right else "wrong", "smug" if right else "sad")
+	cafe.players[punished].express("sad" if right else "angry", 3.0)
 	await _strike(punished, msg)
 	if id != game_id:
 		return
@@ -533,6 +539,18 @@ func _bang() -> void:
 func _play_sound(n: String) -> void:
 	if sounds.has(n):
 		sounds[n].play()
+
+## A voice line: play it and move that player's mouth for as long as it lasts.
+func _voice(seat: int, n: String, mood := "") -> void:
+	_play_sound(n)
+	if not cafe.players.has(seat):
+		return
+	var secs := 1.6
+	if sounds.has(n) and sounds[n].stream:
+		secs = sounds[n].stream.get_length()
+	cafe.players[seat].talk(secs)
+	if mood != "":
+		cafe.players[seat].express(mood, secs + 1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if intro_active:

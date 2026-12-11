@@ -34,6 +34,30 @@ var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _spine_on := false
 var head_base := Quaternion.IDENTITY
+# --- face: blink, expressions, talking, where the eyes (head) are pointing ---
+var _faces := []                 # [MeshInstance3D, {shape name -> index}]
+var _fv := {}                    # current blend shape values
+var _ft := {}                    # wanted values
+var _blink_in := 2.5
+var _blink_p := -1.0
+var _talk := 0.0                 # seconds of speech left
+var _mood_left := 0.0
+var _gaze_yaw := 0.0
+var _gaze_pitch := 0.0
+var _gaze_to := Vector2.ZERO
+var _glance_in := 4.0
+var _glance_left := 0.0
+var chatter := false             # background customers: talk now and then
+const MOODS := {
+	"neutral": {},
+	"smile": {"Smile": 0.7, "BrowUp": 0.15},
+	"smug": {"Smile": 0.5, "BrowUp": 0.35},
+	"angry": {"Angry": 0.95, "BrowUp": 0.0},
+	"sad": {"Sad": 0.85},
+	"nervous": {"BrowUp": 0.55, "Sad": 0.35, "Smile": 0.1},
+	"surprised": {"BrowUp": 1.0, "MouthOpen": 0.35},
+}
+var mood := "neutral"
 var clock := 0.0
 var first_person := false   # our own body: head hidden, no cap
 var _base := {}             # arm bone -> pose before IK
@@ -79,6 +103,9 @@ func setup(scene: PackedScene, cap: Color) -> void:
 
 func _ready() -> void:
 	_dress()
+	_find_faces()
+	_blink_in = randf_range(1.0, 5.0)
+	_glance_in = randf_range(2.0, 7.0)
 	_stand = _grab()
 	if standing:
 		_ready_standing()
@@ -157,8 +184,8 @@ func _process(delta: float) -> void:
 	if standing and not busy:
 		_idle_bar()
 	if head >= 0:
-		var turn := Quaternion(Vector3.UP, sin(clock * 0.45) * 0.22 + sin(clock * 1.3) * 0.04)
-		var tip := Quaternion(Vector3.RIGHT, -0.34 * _drink)
+		var turn := Quaternion(Vector3.UP, sin(clock * 0.45) * 0.12 + sin(clock * 1.3) * 0.03 + _gaze_yaw * 0.7)
+		var tip := Quaternion(Vector3.RIGHT, -0.34 * _drink - _gaze_pitch * 0.8)
 		skel.set_bone_pose_rotation(head, tip * turn * head_base)
 	if _drink > 0.001 or _spine_on:
 		var sp := _bone("spine03")
@@ -166,8 +193,94 @@ func _process(delta: float) -> void:
 			skel.set_bone_pose_rotation(sp, Quaternion(Vector3.RIGHT, -0.07 * _drink) * _spine_rest)
 		_spine_on = _drink > 0.001
 	_update_grip(delta)
+	_update_face(delta)
 
-func _bone(n: String) -> int:
+func _find_faces() -> void:
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_blend_shape_count() == 0:
+			continue
+		var d := {}
+		for i in mi.mesh.get_blend_shape_count():
+			d[str(mi.mesh.get_blend_shape_name(i))] = i
+		_faces.append([mi, d])
+
+## Show a mood for a few seconds ("nervous", "angry", "smile", "sad", "surprised", "smug").
+func express(m: String, seconds := 2.5) -> void:
+	mood = m
+	_mood_left = seconds
+
+## Move the mouth as if talking for this many seconds.
+func talk(seconds: float) -> void:
+	_talk = maxf(_talk, seconds)
+
+## Turn the head (eyes) towards a world position for a moment.
+func look_at_world(world: Vector3, seconds := 1.5) -> void:
+	var d := to_local(world) - Vector3(0, 1.45, 0)
+	_gaze_to = Vector2(clampf(atan2(d.x, d.z), -0.9, 0.9), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.35, 0.35))
+	_glance_left = seconds
+
+func _set_shape(n: String, v: float) -> void:
+	_ft[n] = v
+
+func _update_face(delta: float) -> void:
+	if _faces.is_empty():
+		return
+	# mood
+	if _mood_left > 0.0:
+		_mood_left -= delta
+		if _mood_left <= 0.0:
+			mood = "neutral"
+	var want := {"Smile": 0.0, "BrowUp": 0.0, "Angry": 0.0, "Sad": 0.0, "MouthOpen": 0.0, "Blink": 0.0,
+		"vOpen": 0.0, "vWide": 0.0, "vPucker": 0.0}
+	want["Smile"] = 0.06 + 0.05 * sin(clock * 0.31)   # never a dead mask
+	for k in MOODS[mood]:
+		want[k] = MOODS[mood][k]
+	# nervous people blink more
+	var gap := 1.0 if mood == "nervous" else 3.2
+	_blink_in -= delta
+	if _blink_in <= 0.0 and _blink_p < 0.0:
+		_blink_p = 0.0
+		_blink_in = randf_range(gap * 0.6, gap * 1.8)
+	if _blink_p >= 0.0:
+		_blink_p += delta / 0.16
+		want["Blink"] = sin(clampf(_blink_p, 0.0, 1.0) * PI)
+		if _blink_p >= 1.0:
+			_blink_p = -1.0
+	# talking
+	if chatter and _talk <= 0.0 and randf() < delta * 0.08:
+		_talk = randf_range(0.8, 3.0)
+	if _talk > 0.0:
+		_talk -= delta
+		var a := 0.5 + 0.5 * sin(clock * 13.0 + sin(clock * 5.0) * 2.0)
+		a *= 0.55 + 0.45 * sin(clock * 3.1) * sin(clock * 3.1)
+		want["MouthOpen"] = maxf(want["MouthOpen"], a * 0.6)
+		want["vOpen"] = a * 0.5
+		want["vWide"] = 0.4 * (0.5 + 0.5 * sin(clock * 7.3))
+		want["vPucker"] = 0.3 * maxf(0.0, sin(clock * 4.1))
+	# glances: now and then look at someone else; hold, then return
+	_glance_in -= delta
+	if _glance_in <= 0.0 and _glance_left <= 0.0:
+		_gaze_to = Vector2(randf_range(-0.55, 0.55), randf_range(-0.12, 0.12))
+		_glance_left = randf_range(0.8, 2.0)
+		_glance_in = randf_range(3.0, 8.0)
+	if _glance_left > 0.0:
+		_glance_left -= delta
+		if _glance_left <= 0.0:
+			_gaze_to = Vector2.ZERO
+	_gaze_yaw = lerpf(_gaze_yaw, _gaze_to.x, 1.0 - exp(-delta * 5.0))
+	_gaze_pitch = lerpf(_gaze_pitch, _gaze_to.y, 1.0 - exp(-delta * 5.0))
+	# apply with smoothing
+	for f in _faces:
+		var mi: MeshInstance3D = f[0]
+		for n in want:
+			if not f[1].has(n):
+				continue
+			var cur: float = _fv.get(n, 0.0)
+			var rate := 22.0 if n == "Blink" else 9.0
+			cur = lerpf(cur, want[n], 1.0 - exp(-delta * rate))
+			_fv[n] = cur
+			mi.set_blend_shape_value(f[1][n], cur)
+(n: String) -> int:
 	var want := n.replace(".", "").replace("_", "").to_lower()
 	for i in skel.get_bone_count():
 		if skel.get_bone_name(i).replace(".", "").replace("_", "").to_lower() == want:

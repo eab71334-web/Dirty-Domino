@@ -235,6 +235,7 @@ func _bar() -> void:
 	owner_npc.standing = true
 	owner_npc.cloth_tint = Color(0.85, 0.78, 0.62)
 	owner_npc.position = HOME
+	owner_npc.chatter = true
 	owner_npc.setup(OWNER, Color(0.85, 0.82, 0.74))
 	add_child(owner_npc)
 	# signs
@@ -445,8 +446,8 @@ func _people() -> void:
 	cylinder(0.026, 0.02, 0.065, Vector3(-1.1, 0.796, -2.2), tea)
 	cylinder(0.026, 0.02, 0.065, Vector3(-1.5, 0.796, -2.4), tea)
 	cylinder(0.05, 0.04, 0.02, Vector3(-1.3, 0.77, -2.3), _plain(Color(0.2, 0.2, 0.2), 0.5))   # ashtray
-	_person(Vector3(-0.58, 0, -2.3), -PI / 2, SALEM, Color(0.33, 0.28, 0.2), [], 0.0, Color(0.8, 0.75, 0.6))
-	_person(Vector3(-2.02, 0, -2.3), PI / 2, MUFTAH, Color(0.08, 0.08, 0.1), [], 0.0, Color(0.7, 0.8, 0.85))
+	(_person(Vector3(-0.58, 0, -2.3), -PI / 2, SALEM, Color(0.33, 0.28, 0.2), [], 0.0, Color(0.8, 0.75, 0.6)) as Person).chatter = true
+	(_person(Vector3(-2.02, 0, -2.3), PI / 2, MUFTAH, Color(0.08, 0.08, 0.1), [], 0.0, Color(0.7, 0.8, 0.85)) as Person).chatter = true
 
 func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Array, side: float, tint := Color.WHITE) -> Node3D:
 	# the chair stays put when the player walks in, so it is not their child
