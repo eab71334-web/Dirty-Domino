@@ -4,8 +4,12 @@ config_version=5
 
 config/name="Dirty Domino"
 config/icon="res://icon.png"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+
+Profile="*res://scripts/profile.gd"
 
 [display]
 

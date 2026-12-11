@@ -15,6 +15,7 @@ const PIPS := {
 static var _ivory: StandardMaterial3D
 static var _ink: StandardMaterial3D
 static var _brass: StandardMaterial3D
+static var _skin := ""
 
 static func _mat(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -24,9 +25,12 @@ static func _mat(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial
 	return m
 
 func setup(a: int, b: int) -> void:
-	if _ivory == null:
-		_ivory = _mat(Color(0.82, 0.78, 0.68), 0.35)
-		_ink = _mat(Color(0.05, 0.04, 0.04), 0.35)
+	var skin_id: String = Profile.equipped("tile")
+	if _ivory == null or _skin != skin_id:
+		var sk: Dictionary = Profile.tile_skin()
+		_skin = skin_id
+		_ivory = _mat(sk["body"], 0.35 - float(sk["metal"]) * 0.2, sk["metal"])
+		_ink = _mat(sk["pip"], 0.35)
 		_brass = _mat(Color(0.72, 0.55, 0.22), 0.3, 0.9)
 	var body := BoxMesh.new()
 	body.size = Vector3(L - 0.0015, H, W - 0.0015)

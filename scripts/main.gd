@@ -54,6 +54,8 @@ const SEAT_POS := Vector3(0, 1.43, 1.02)
 const TOP_POS := Vector3(0, 1.62, 0.36)
 
 func _ready() -> void:
+	rules.target = int(Profile.session["target"])
+	intro_enabled = intro_enabled and bool(Profile.session["intro"])
 	cafe = Cafe.new()
 	add_child(cafe)
 	cam = Camera3D.new()
@@ -116,6 +118,11 @@ func _build_ui() -> void:
 	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
 	credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(credit)
+	var menu_btn := _button(root, "القائمة", func(): get_tree().change_scene_to_file("res://scenes/menu.tscn"))
+	menu_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	menu_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	menu_btn.offset_top = 14
+	menu_btn.offset_right = -14
 	info = _label(root, Control.PRESET_TOP_WIDE, 18)
 	counts = _label(root, Control.PRESET_TOP_WIDE, 58)
 	for l in [info, counts]:
@@ -348,11 +355,23 @@ func _end_round() -> void:
 			worst = rules.pips(p)
 			loser = p
 	var gain := rules.award()
+	Profile.event("play")
+	if rules.winner == 0:
+		Profile.event("win")
+		Profile.add_coins(30 + gain / 4)
+		Profile.add_xp(40)
+	else:
+		Profile.add_coins(5)
+		Profile.add_xp(10)
 	if gain > 0:
 		msg += "  +%d" % gain
 	var champ := rules.match_winner()
 	if champ >= 0:
 		msg = ("كسبت الجلسة! 🏆" if champ == 0 else "%s وصل %d وكسب الجلسة" % [NAMES[champ], rules.target])
+		if champ == 0:
+			Profile.add_coins(200)
+			Profile.add_xp(150)
+			msg += "  +200"
 		rules.scores = [0, 0, 0, 0]
 		rules.starter = -1
 	_status(msg)
@@ -396,6 +415,9 @@ func accuse(by: int, who: int) -> void:
 			_end_round()
 		return
 	var punished := who if right else by
+	if right and by == 0:
+		Profile.event("caught")
+		Profile.add_coins(25)
 	var msg := ("صح! %s كان يغش" if right else "غلط! %s بريء") % NAMES[who]
 	if right:
 		cheated[who] = false
