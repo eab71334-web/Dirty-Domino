@@ -15,8 +15,12 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 28
-	cam.global_position = p.to_global(Vector3(0.0, 1.5, 1.1))
-	cam.look_at(p.to_global(Vector3(0.0, 1.42, 0.0)), Vector3.UP)
+	for c in main.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	var hp: Vector3 = p._pos("head") + Vector3(0, 0.1, 0)
+	print("HEAD ", hp)
+	cam.global_position = p.to_global(hp + Vector3(0.0, 0.0, 0.8))
+	cam.look_at(p.to_global(hp), Vector3.UP)
 	cam.current = true
 	var moods := ["neutral", "smile", "angry", "nervous", "surprised", "sad"]
 	for i in moods.size():
