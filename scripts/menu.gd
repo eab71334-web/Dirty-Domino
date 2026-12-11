@@ -24,6 +24,7 @@ var xp_bar: ProgressBar
 var dot_daily: Control
 var dot_quest: Control
 var play_btn: Button
+var play_glow: StyleBoxFlat
 var modal: Control = null
 var t := 0.0
 var shown_coins := -1.0
@@ -59,6 +60,8 @@ func _process(delta: float) -> void:
 	if play_btn:
 		var s := 1.0 + 0.025 * sin(t * 3.0)
 		play_btn.scale = Vector2(s, s)
+		if play_glow:
+			play_glow.shadow_size = int(18 + 10 * (0.5 + 0.5 * sin(t * 3.0)))
 	if coin_label and shown_coins != float(Profile.coins()):
 		shown_coins = lerpf(shown_coins, float(Profile.coins()), 1.0 - exp(-delta * 8.0)) if shown_coins >= 0.0 else float(Profile.coins())
 		if absf(shown_coins - Profile.coins()) < 1.0:
@@ -157,6 +160,85 @@ class TilePic extends Control:
 			for p in PIPS[half[0]]:
 				draw_circle(Vector2(half[1] + p[0] * step, r.position.y + r.size.y / 2.0 + p[1] * step), 7.0, pip)
 
+## Small line icons in gold, drawn with shapes.
+class Icon extends Control:
+	var kind := "shop"
+	var col := Color(1.0, 0.8, 0.38)
+	func _init(k := "shop", c := Color(1.0, 0.8, 0.38), px := 44.0) -> void:
+		kind = k
+		col = c
+		custom_minimum_size = Vector2(px, px)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var u := size.x / 44.0
+		var c := size / 2.0
+		match kind:
+			"shop":
+				draw_colored_polygon(PackedVector2Array([Vector2(9, 16) * u, Vector2(35, 16) * u, Vector2(38, 38) * u, Vector2(6, 38) * u]), col)
+				draw_arc(Vector2(22, 16) * u, 8.0 * u, PI, TAU, 16, col, 3.0 * u)
+				draw_arc(Vector2(22, 16) * u, 8.0 * u, PI, TAU, 16, col, 3.0 * u)
+			"daily":
+				draw_rect(Rect2(Vector2(7, 19) * u, Vector2(30, 19) * u), col)
+				draw_rect(Rect2(Vector2(5, 13) * u, Vector2(34, 8) * u), col.lightened(0.2))
+				draw_rect(Rect2(Vector2(20, 13) * u, Vector2(4, 25) * u), Color(0.5, 0.1, 0.1))
+				draw_arc(Vector2(16, 10) * u, 5.0 * u, 0.3, TAU - 0.5, 14, col, 3.0 * u)
+				draw_arc(Vector2(28, 10) * u, 5.0 * u, PI - TAU + 0.5, PI - 0.3 + 0.0, 14, col, 3.0 * u)
+			"quest":
+				draw_rect(Rect2(Vector2(9, 6) * u, Vector2(26, 32) * u), col, false, 3.0 * u)
+				for i in 3:
+					draw_line(Vector2(15, 15 + i * 7) * u, Vector2(29, 15 + i * 7) * u, col, 2.5 * u)
+			"profile":
+				draw_circle(Vector2(22, 14) * u, 8.0 * u, col)
+				draw_arc(Vector2(22, 42) * u, 17.0 * u, PI + 0.35, TAU - 0.35, 18, col, 6.0 * u)
+			"gear":
+				var pts := PackedVector2Array()
+				for i in 16:
+					var a := TAU * i / 16.0
+					var r := 18.0 if i % 2 == 0 else 13.5
+					pts.append(c + Vector2(cos(a), sin(a)) * r * u)
+				draw_colored_polygon(pts, col)
+				draw_circle(c, 6.0 * u, Color(0.08, 0.05, 0.035))
+
+## A thin line - diamond - line divider.
+class Ornament extends Control:
+	var col := Color(0.9, 0.68, 0.28)
+	func _init(w := 300.0) -> void:
+		custom_minimum_size = Vector2(w, 18)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size / 2.0
+		var gap := 16.0
+		draw_line(Vector2(6, c.y), Vector2(c.x - gap, c.y), col, 2.0)
+		draw_line(Vector2(c.x + gap, c.y), Vector2(size.x - 6, c.y), col, 2.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -8), c + Vector2(8, 0), c + Vector2(0, 8), c + Vector2(-8, 0)]), col)
+		for sx in [-1, 1]:
+			draw_circle(c + Vector2(sx * (gap + 10), 0), 3.0, col)
+			draw_circle(Vector2(c.x + sx * (size.x / 2.0 - 5), c.y), 3.0, col)
+
+## Faint eight-pointed stars, the old tile-work pattern, behind a panel.
+class Pattern extends Control:
+	var col := Color(1.0, 0.8, 0.38, 0.06)
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var step := 64.0
+		var r := 22.0
+		var y := step / 2.0
+		var row := 0
+		while y < size.y + step:
+			var x := step / 2.0 + (step / 2.0 if row % 2 == 1 else 0.0)
+			while x < size.x + step:
+				var c := Vector2(x, y)
+				for rot in [0.0, PI / 4.0]:
+					var pts := PackedVector2Array()
+					for k in 5:
+						pts.append(c + Vector2(r, 0).rotated(rot + k * PI / 2.0))
+					draw_polyline(pts, col, 1.5)
+				x += step
+			y += step / 2.0
+			row += 1
+
 func _dot(parent: Control) -> Control:
 	var p := Panel.new()
 	p.custom_minimum_size = Vector2(18, 18)
@@ -227,6 +309,42 @@ func _build() -> void:
 	_top_bar()
 	_menu_column()
 	_bottom_bar()
+	_sparkles()
+	_entrance()
+
+func _sparkles() -> void:
+	var p := CPUParticles2D.new()
+	p.position = Vector2(640, 760)
+	p.amount = 34
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(700, 10)
+	p.direction = Vector2(0, -1)
+	p.spread = 20.0
+	p.initial_velocity_min = 25.0
+	p.initial_velocity_max = 70.0
+	p.gravity = Vector2.ZERO
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 4.0
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1.0, 0.85, 0.45, 0.0))
+	gr.add_point(0.25, Color(1.0, 0.85, 0.45, 0.65))
+	gr.set_color(1, Color(1.0, 0.85, 0.45, 0.0))
+	p.color_ramp = gr
+	p.z_index = -1
+	ui.add_child(p)
+
+func _entrance() -> void:
+	var order: Array = []
+	for c in ui.get_children():
+		if c is Container or c is PanelContainer or c is VBoxContainer:
+			order.append(c)
+	var i := 0
+	for c in order:
+		c.modulate.a = 0.0
+		create_tween().tween_property(c, "modulate:a", 1.0, 0.5).set_delay(0.12 * i).set_trans(Tween.TRANS_SINE)
+		i += 1
 
 func _top_bar() -> void:
 	# player card (right, because the game reads right to left)
@@ -285,16 +403,67 @@ func _menu_column() -> void:
 	col.add_theme_constant_override("separation", 14)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	ui.add_child(col)
-	var logo := _label(col, "خانة وغش", 104, GOLD)
-	logo.add_theme_constant_override("outline_size", 10)
+	# two tilted tiles, a double six and a double five, as the emblem
+	var emblem := Control.new()
+	emblem.custom_minimum_size = Vector2(460, 92)
+	col.add_child(emblem)
+	for k in 2:
+		var tp := TilePic.new()
+		tp.body = Color(0.9, 0.86, 0.75)
+		tp.pip = Color(0.1, 0.06, 0.04)
+		tp.a = 6 if k == 0 else 5
+		tp.b = tp.a
+		tp.scale = Vector2(0.62, 0.62)
+		tp.position = Vector2(100 + k * 130, 6)
+		tp.pivot_offset = Vector2(95, 50)
+		tp.rotation = -0.2 + k * 0.4
+		emblem.add_child(tp)
+	var logo_wrap := Control.new()
+	logo_wrap.custom_minimum_size = Vector2(460, 124)
+	col.add_child(logo_wrap)
+	var shadow := _label(logo_wrap, "خانة وغش", 108, Color(0.25, 0.12, 0.02))
+	shadow.add_theme_constant_override("outline_size", 0)
+	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shadow.offset_top = 6
+	shadow.offset_left = 5
+	shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var logo := _label(logo_wrap, "خانة وغش", 108, GOLD)
+	logo.add_theme_color_override("font_outline_color", Color(0.3, 0.14, 0.03))
+	logo.add_theme_constant_override("outline_size", 8)
+	logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sub := _label(col, "D I R T Y   D O M I N O", 30, CREAM)
+	col.add_child(Ornament.new(460))
+	var sub := _label(col, "D I R T Y   D O M I N O", 26, CREAM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate = Color(1, 1, 1, 0.85)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 16)
+	gap.custom_minimum_size = Vector2(0, 14)
 	col.add_child(gap)
-	play_btn = _btn(col, "العب", 60, GOLD, Color(0.14, 0.07, 0.02), _open_play, Vector2(460, 104))
-	play_btn.pivot_offset = Vector2(230, 52)
+	play_btn = _btn(col, "العب", 64, GOLD, Color(0.14, 0.07, 0.02), _open_play, Vector2(460, 108))
+	play_btn.pivot_offset = Vector2(230, 54)
+	for st in ["normal", "hover", "pressed"]:
+		var sbx: StyleBoxFlat = play_btn.get_theme_stylebox(st).duplicate()
+		sbx.set_corner_radius_all(54)
+		sbx.shadow_color = Color(1.0, 0.75, 0.25, 0.55)
+		sbx.shadow_size = 22
+		sbx.shadow_offset = Vector2.ZERO
+		sbx.border_color = Color(1.0, 0.93, 0.7)
+		sbx.set_border_width_all(3)
+		play_glow = sbx if st == "normal" else play_glow
+		play_btn.add_theme_stylebox_override(st, sbx)
+	var shine := Panel.new()
+	var shs := StyleBoxFlat.new()
+	shs.bg_color = Color(1, 1, 1, 0.22)
+	shs.corner_radius_top_left = 50
+	shs.corner_radius_top_right = 50
+	shine.add_theme_stylebox_override("panel", shs)
+	shine.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	shine.offset_left = 18
+	shine.offset_right = -18
+	shine.offset_top = 6
+	shine.offset_bottom = 46
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play_btn.add_child(shine)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
@@ -302,27 +471,46 @@ func _menu_column() -> void:
 	online.modulate = Color(1, 1, 1, 0.85)
 	_btn(row, "تحدّي يومي", 26, WOOD_L, CREAM, _open_quests, Vector2(223, 66))
 
+func _nav(parent: Node, text: String, icon: String, cb: Callable) -> Button:
+	var b := _btn(parent, "", 22, Color(0.07, 0.045, 0.03, 0.9), CREAM, cb, Vector2(168, 92))
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var cc := CenterContainer.new()
+	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(cc)
+	cc.add_child(Icon.new(icon))
+	var l := _label(v, text, 21, CREAM)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
 func _bottom_bar() -> void:
+	var wrap := PanelContainer.new()
+	wrap.add_theme_stylebox_override("panel", _sb(Color(0.04, 0.025, 0.02, 0.8), 30, Color(0.72, 0.5, 0.16, 0.6), 1))
+	wrap.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	wrap.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	wrap.offset_bottom = -16
+	ui.add_child(wrap)
 	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_left = 22
-	bar.offset_right = -22
-	bar.offset_bottom = -18
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 12)
-	ui.add_child(bar)
+	bar.add_theme_constant_override("separation", 10)
+	wrap.add_child(bar)
 	var items := [
-		["المتجر", _open_shop, "shop"], ["هدية يومية", _open_daily, "daily"],
-		["المهام", _open_quests, "quest"], ["ملفي", _open_profile, "profile"], ["الإعدادات", _open_settings, "set"],
+		["المتجر", "shop", _open_shop], ["هدية يومية", "daily", _open_daily],
+		["المهام", "quest", _open_quests], ["ملفي", "profile", _open_profile], ["الإعدادات", "gear", _open_settings],
 	]
 	for it in items:
-		var b := _btn(bar, it[0], 24, Color(0.08, 0.05, 0.035, 0.88), CREAM, it[1], Vector2(190, 62))
-		if it[2] == "daily":
+		var b := _nav(bar, it[0], it[1], it[2])
+		if it[1] == "daily":
 			dot_daily = _dot(b)
-		elif it[2] == "quest":
+		elif it[1] == "quest":
 			dot_quest = _dot(b)
-	var credit := _label(ui, "Table model: Jorgemorillo, CC BY 4.0 (modified)", 12, Color(1, 1, 1, 0.35))
+	var credit := _label(ui, "Table model: Jorgemorillo, CC BY 4.0 (modified)", 12, Color(1, 1, 1, 0.3))
 	credit.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	credit.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	credit.offset_left = 8
@@ -364,14 +552,18 @@ func _open_modal(title: String, width := 900) -> VBoxContainer:
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.custom_minimum_size = Vector2(width, 0)
 	dim.add_child(panel)
+	panel.add_child(Pattern.new())
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 12)
 	panel.add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	var tl := _label(head, title, 40, GOLD)
+	var tl := _label(head, title, 42, GOLD)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn(head, "X", 26, RED, Color.WHITE, _close_modal, Vector2(56, 56))
+	_btn(head, "X", 24, Color(0.3, 0.1, 0.08), CREAM, _close_modal, Vector2(52, 52))
+	var orn := Ornament.new(width - 60)
+	orn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(orn)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
 	v.add_child(body)
