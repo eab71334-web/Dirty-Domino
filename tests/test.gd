@@ -6,7 +6,17 @@ func _ready() -> void:
 	for g in 500:
 		var r := Rules.new()
 		r.out = [false, g % 3 == 0, false, g % 5 == 0]
+		r.starter = g % 4
 		r.deal(g)
+		var has_double := false
+		for h in r.hands:
+			for t in h:
+				if t.x == t.y:
+					has_double = true
+		if has_double and r.opener.x != r.opener.y:
+			fails += 1
+		if not r.hands[r.turn].has(r.opener):
+			fails += 1
 		var steps := 0
 		while not r.over and steps < 200:
 			if g % 2 == 0 and not r.hands[r.turn].is_empty():
@@ -17,6 +27,9 @@ func _ready() -> void:
 			else:
 				r.play(m[0], m[1])
 			steps += 1
+		var gain := r.award()
+		if r.winner >= 0 and (gain < 0 or r.scores[r.winner] != gain or r.starter != r.winner):
+			fails += 1
 		var total: int = r.chain.size()
 		for h in r.hands:
 			total += h.size()

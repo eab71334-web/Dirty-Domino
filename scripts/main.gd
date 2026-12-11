@@ -260,7 +260,7 @@ func _status(msg: String) -> void:
 	for p in 4:
 		var dots := "●".repeat(fuse[p]) + "○".repeat(MAX_FUSE - fuse[p])
 		var tiles := "طار" if rules.out[p] else str(rules.hands[p].size())
-		lines.append("%s: %s  %s" % [NAMES[p], tiles, dots])
+		lines.append("%s: %s  %s  [%d]" % [NAMES[p], tiles, dots, rules.scores[p]])
 	counts.text = "\n".join(lines)
 	for b in accuse_box.get_children():
 		b.visible = not rules.out[int(String(b.name).right(1))]
@@ -347,6 +347,14 @@ func _end_round() -> void:
 		if not rules.out[p] and p != rules.winner and rules.pips(p) > worst:
 			worst = rules.pips(p)
 			loser = p
+	var gain := rules.award()
+	if gain > 0:
+		msg += "  +%d" % gain
+	var champ := rules.match_winner()
+	if champ >= 0:
+		msg = ("كسبت الجلسة! 🏆" if champ == 0 else "%s وصل %d وكسب الجلسة" % [NAMES[champ], rules.target])
+		rules.scores = [0, 0, 0, 0]
+		rules.starter = -1
 	_status(msg)
 	if loser >= 0:
 		var id := game_id

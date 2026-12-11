@@ -12,6 +12,10 @@ var over := false
 var out := [false, false, false, false]   # eliminated seats (kept between rounds)
 var sleeve: Array = [null, null, null, null]   # tile hidden by each seat
 var opener = null
+var starter := -1        # winner of the last round; they open (clockwise from them)
+var scores := [0, 0, 0, 0]
+var target := 100        # first to reach it wins the match
+var last_gain := 0       # points the last finished round gave its winner
 
 func active() -> int:
 	return out.count(false)
@@ -57,15 +61,53 @@ func deal(seed_value: int = -1) -> void:
 	winner = -1
 	over = false
 	sleeve = [null, null, null, null]
-	# opening: the highest double on the table, else the heaviest tile
+	# Libyan opening: the starter (last round's winner) must open with a double.
+	# Without one the turn moves clockwise to the next seat that holds a double.
+	var first := starter if starter >= 0 and not out[starter] else rng.randi_range(0, 3)
+	while out[first]:
+		first = (first + 1) % 4
+	opener = null
+	for k in 4:
+		var p := (first + k) % 4
+		if out[p]:
+			continue
+		var best_d := -1
+		for t in hands[p]:
+			if t.x == t.y and t.x > best_d:
+				best_d = t.x
+				opener = t
+		if opener != null:
+			turn = p
+			return
+	# nobody holds a double (only with seats missing): heaviest tile of the starter
+	var best := -1
+	turn = first
+	for t in hands[first]:
+		if t.x + t.y > best:
+			best = t.x + t.y
+			opener = t
+
+## Adds the round's points to the winner: the pips left in every other hand.
+func award() -> int:
+	last_gain = 0
+	if winner < 0:
+		return 0
+	for p in 4:
+		if p != winner:
+			last_gain += pips(p)
+			if sleeve[p] != null:
+				last_gain += sleeve[p].x + sleeve[p].y
+	scores[winner] += last_gain
+	starter = winner
+	return last_gain
+
+## Seat that has reached the target, or -1.
+func match_winner() -> int:
 	var best := -1
 	for p in 4:
-		for t in hands[p]:
-			var s: int = t.x + t.y + (100 if t.x == t.y else 0)
-			if s > best:
-				best = s
-				opener = t
-				turn = p
+		if scores[p] >= target and (best < 0 or scores[p] > scores[best]):
+			best = p
+	return best
 
 ## Sides (-1 left, 1 right) where the tile fits.
 func sides_for(t: Vector2i) -> Array:
