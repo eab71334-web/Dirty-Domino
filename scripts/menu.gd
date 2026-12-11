@@ -245,7 +245,7 @@ func _top_bar() -> void:
 	av.add_theme_stylebox_override("panel", _sb(WOOD_L, 37, GOLD, 3))
 	h.add_child(av)
 	level_label = _label(av, "1", 34, GOLD)
-	level_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	level_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	level_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var v := VBoxContainer.new()
