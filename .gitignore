@@ -2,3 +2,4 @@
 *.import
 *.uid
 build/
+assets/table/domino_table_[0-9]*
