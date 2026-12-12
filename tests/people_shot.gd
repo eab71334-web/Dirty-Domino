@@ -13,11 +13,10 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 38
-	await get_tree().create_timer(30.0).timeout
 	var shots := [[1, 0.9], [2, 0.8], [3, 0.9]]
 	for sh in shots:
 		var p: Node3D = main.cafe.players[sh[0]]
-		p.visible = true
+		p.sit_now()
 		await get_tree().create_timer(0.3).timeout
 	for sh in shots:
 		var p: Node3D = main.cafe.players[sh[0]]
