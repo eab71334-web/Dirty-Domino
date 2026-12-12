@@ -507,8 +507,8 @@ func fidget(seconds: float) -> void:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 		var fade := minf(1.0, minf(t / 0.3, (seconds - t) / 0.4 + 0.0))
-		var tap := maxf(0.0, sin(t * 21.0)) * 0.014
-		var rub := Vector3(sin(t * 3.1) * 0.014, 0.0, cos(t * 2.3) * 0.01)
+		var tap := maxf(0.0, sin(t * 14.0)) * 0.04
+		var rub := Vector3(sin(t * 3.1) * 0.035, 0.0, cos(t * 2.3) * 0.03)
 		_solve(base + (rub + Vector3(0, tap, 0)) * maxf(fade, 0.0), s)
 	if mine == _action_l:
 		_solve(base, s)
