@@ -577,7 +577,7 @@ func _people() -> void:
 		{"fab": ["f036", "f010", "f022"], "col": [Color(0.13, 0.2, 0.38), Color(0.1, 0.07, 0.05), Color(0.2, 0.2, 0.22)], "cap": "flat", "capfab": "f010"})
 	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68),
 		[DOOR, Vector3(-1.7, 0, -1.3), Vector3(-0.6, 0, -1.3)], -0.6, Color.WHITE,
-		{"fab": ["f045", "f010", "f012"], "col": [Color(0.93, 0.9, 0.8), Color(0.1, 0.07, 0.05), Color(0.55, 0.52, 0.45)], "cap": "taqiyah"})
+		{"fab": ["f045", "f010", "f012"], "col": [Color(0.5, 0.46, 0.38), Color(0.1, 0.07, 0.05), Color(0.55, 0.52, 0.45)], "cap": "taqiyah"})
 	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, P12, Color(0.5, 0.06, 0.07),
 		[DOOR, Vector3(-1.8, 0, -1.0)], 0.6, Color.WHITE,
 		{"fab": ["f044", "f010", "f030"], "col": [Color(0.45, 0.13, 0.1), Color(0.08, 0.05, 0.04), Color(0.12, 0.12, 0.14)], "cap": "fez"})
