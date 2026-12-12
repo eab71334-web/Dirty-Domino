@@ -73,6 +73,7 @@ func _ready() -> void:
 	_decor()
 	_lights()
 	_atmosphere()
+	_felt_logo()
 	_people()
 
 func _process(delta: float) -> void:
@@ -428,6 +429,79 @@ func _lights() -> void:
 		lamp.emission = Color(1, 0.72, 0.4)
 		sphere(0.05, p + Vector3(0, 0.12, 0), lamp).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cylinder(0.003, 0.003, 0.6, p + Vector3(0, 0.45, 0), _plain(Color(0.05, 0.05, 0.05), 0.8))
+
+# ------------------------------------------------------------------ felt print
+
+## The artwork drawn once, then printed on the felt.
+class LogoArt extends Control:
+	const GOLD := Color(0.95, 0.76, 0.34)
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := size.x / 2.0 - 10.0
+		draw_arc(c, r, 0.0, TAU, 96, GOLD, 7.0, true)
+		draw_arc(c, r - 16.0, 0.0, TAU, 96, GOLD, 2.0, true)
+		for i in 16:
+			var a := TAU * i / 16.0
+			var p := c + Vector2(cos(a), sin(a)) * (r - 8.0)
+			var d := 7.0 if i % 2 == 0 else 4.0
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), GOLD)
+		# two tilted domino tiles under the name
+		for k in 2:
+			var tile_c := c + Vector2(-46.0 + k * 92.0, 70.0)
+			var rot := -0.25 + k * 0.5
+			var xf := Transform2D(rot, tile_c)
+			draw_set_transform_matrix(xf)
+			draw_rect(Rect2(Vector2(-34, -17), Vector2(68, 34)), Color(0.93, 0.89, 0.78))
+			draw_line(Vector2(0, -15), Vector2(0, 15), Color(0.12, 0.08, 0.05), 2.0)
+			var pips := [Vector2(-22, -8), Vector2(-22, 8), Vector2(-11, 0)] if k == 0 else [Vector2(11, 0), Vector2(22, -8), Vector2(22, 8)]
+			for q in pips:
+				draw_circle(q, 4.0, Color(0.12, 0.08, 0.05))
+			draw_circle(Vector2(-22, 0) if k == 1 else Vector2(22, 0), 3.5, Color(0.12, 0.08, 0.05))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## Game cover printed in the circle at the middle of the felt.
+func _felt_logo() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(512, 512)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(vp)
+	var art := LogoArt.new()
+	art.custom_minimum_size = Vector2(512, 512)
+	art.size = Vector2(512, 512)
+	vp.add_child(art)
+	var name_l := Label.new()
+	name_l.text = "خانة وغش"
+	name_l.add_theme_font_override("font", FONT)
+	name_l.add_theme_font_size_override("font_size", 104)
+	name_l.add_theme_color_override("font_color", Color(0.95, 0.76, 0.34))
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.size = Vector2(512, 130)
+	name_l.position = Vector2(0, 150)
+	art.add_child(name_l)
+	var sub := Label.new()
+	sub.text = "DIRTY DOMINO"
+	sub.add_theme_font_override("font", FONT)
+	sub.add_theme_font_size_override("font_size", 32)
+	sub.add_theme_color_override("font_color", Color(0.95, 0.76, 0.34))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.size = Vector2(512, 44)
+	sub.position = Vector2(0, 100)
+	art.add_child(sub)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(0.46, 0.46)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = vp.get_texture()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.62)
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = plane
+	mi.material_override = m
+	mi.position = Vector3(0, TABLE_Y + 0.0015, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 # ------------------------------------------------------------------ air
 
