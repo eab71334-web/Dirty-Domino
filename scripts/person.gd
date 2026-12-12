@@ -32,6 +32,7 @@ var curl := {"R": 1.0, "L": 0.8}
 var roll := {"R": 1.4, "L": -1.4}                # turns the palm sideways so the fingers meet the rim                # how tight each hand closes
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
+var _seed := randf() * 20.0
 var _spine_on := false
 var head_base := Quaternion.IDENTITY
 # --- face: blink, expressions, talking, where the eyes (head) are pointing ---
@@ -192,6 +193,11 @@ func _process(delta: float) -> void:
 		if sp >= 0 and not standing:
 			skel.set_bone_pose_rotation(sp, Quaternion(Vector3.RIGHT, -0.07 * _drink) * _spine_rest)
 		_spine_on = _drink > 0.001
+	if not standing and _drink < 0.001 and not _spine_on:
+		var sp2 := _bone("spine03")
+		if sp2 >= 0:
+			var breath := sin(clock * 1.7 + _seed) * 0.012 + sin(clock * 0.23 + _seed * 2.0) * 0.02
+			skel.set_bone_pose_rotation(sp2, Quaternion(Vector3.RIGHT, breath) * _spine_rest)
 	_update_grip(delta)
 	_update_face(delta)
 
@@ -248,6 +254,8 @@ func _update_face(delta: float) -> void:
 			_blink_p = -1.0
 	# talking
 	if chatter and _talk <= 0.0 and randf() < delta * 0.08:
+		if randf() < 0.5:
+			gesture()
 		_talk = randf_range(0.8, 3.0)
 	if _talk > 0.0:
 		_talk -= delta
@@ -454,6 +462,69 @@ func slam(spot: Vector3, hit: Callable) -> void:
 	hit.call()
 	await get_tree().create_timer(0.1).timeout
 	await _glide(_rest[s], 0.3, mine)
+
+## Carries a tile in the fingers, sets it down and lets go a hair above the felt.
+## `spot` is where the tile's centre ends up (world), `yaw` its final turn.
+func place_tile(tile: Node3D, spot: Vector3, hit: Callable, yaw: float) -> void:
+	_action += 1
+	var mine := _action
+	var s := hand_side()
+	var a := tile.global_position
+	var above := spot + Vector3(0, 0.035, 0)
+	var m := a.lerp(above, 0.5) + Vector3(0, 0.2, 0)
+	var yaw0 := tile.rotation.y
+	var ok: bool = await _run(0.4, mine, func(k: float):
+		var q := (1.0 - k) * (1.0 - k) * a + 2.0 * (1.0 - k) * k * m + k * k * above
+		tile.global_position = q
+		tile.rotation.y = lerp_angle(yaw0, yaw, minf(1.0, k * 1.4))
+		tile.global_position += _hold_keep(tile.global_position, 0.03))
+	if not ok:
+		return
+	_grip_to["R"] = 0.0
+	_gon["R"] = false
+	var tw := tile.create_tween()
+	tw.tween_property(tile, "global_position", spot, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await tw.finished
+	hit.call()
+	await get_tree().create_timer(0.1).timeout
+	await _glide(_rest[s], 0.3, mine)
+
+## Like hand_hold but does not cancel the move that is calling it.
+func _hold_keep(world: Vector3, radius: float) -> Vector3:
+	_grip_to["R"] = 1.0
+	return global_transform.basis * _grab_at(to_local(world), radius, hand_side())
+
+## Nerves: the free hand drums the table and rubs, for `seconds`.
+func fidget(seconds: float) -> void:
+	if standing or busy or _gon[off_side()]:
+		return
+	_action_l += 1
+	var mine := _action_l
+	var s := off_side()
+	var base: Vector3 = _rest[s]
+	var t := 0.0
+	while t < seconds and mine == _action_l:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var fade := minf(1.0, minf(t / 0.3, (seconds - t) / 0.4 + 0.0))
+		var tap := maxf(0.0, sin(t * 21.0)) * 0.014
+		var rub := Vector3(sin(t * 3.1) * 0.014, 0.0, cos(t * 2.3) * 0.01)
+		_solve(base + (rub + Vector3(0, tap, 0)) * maxf(fade, 0.0), s)
+	if mine == _action_l:
+		_solve(base, s)
+
+## Talking with the hand: lifts, makes two small beats, drops back.
+func gesture() -> void:
+	if busy or standing or _gon[hand_side()]:
+		return
+	_action += 1
+	var mine := _action
+	var r: Vector3 = _rest[hand_side()]
+	var up := r + Vector3(randf_range(-0.04, 0.04), 0.13, randf_range(0.02, 0.09))
+	await _glide(up, 0.3, mine)
+	for i in 2:
+		await _glide(up + Vector3(0.03 * (1.0 if i == 0 else -1.0), 0.03, 0.0), 0.18, mine)
+	await _glide(r, 0.35, mine)
 
 ## Suspicious move: the hand slips under the table and comes back.
 func sneak() -> void:

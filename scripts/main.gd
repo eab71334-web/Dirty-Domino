@@ -400,6 +400,8 @@ func accuse(by: int, who: int) -> void:
 	var accused = cafe.players[who]
 	accused.express("nervous" if cheated[who] else "surprised", 3.0)
 	accused.look_at_world(cafe.players[by].global_position + Vector3(0, 1.3, 0), 2.5)
+	if cheated[who] and who != 0:
+		accused.fidget(3.0)
 	_status("%s يضرب الطاولة: %s غشاش!" % [NAMES[by], NAMES[who]])
 	await cafe.players[by].slam(Vector3(0, Cafe.TABLE_Y, 0) + cafe.players[by].position * 0.3, _bang)
 	await get_tree().create_timer(0.5).timeout
@@ -573,12 +575,7 @@ func _place(t: Vector2i, side: int, player: int) -> void:
 	var spot := table_root.to_global(target)
 	n.position = table_root.to_local(person.hand_position())
 	n.rotation.y = yaw + randf_range(-0.7, 0.7)
-	var tw := n.create_tween()
-	tw.set_parallel()
-	tw.tween_property(n, "position", target + Vector3(0, 0.17, 0), 0.22).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(n, "rotation:y", yaw, 0.2).set_trans(Tween.TRANS_SINE)
-	tw.chain().tween_property(n, "position", target, 0.11).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	await person.slam(spot, _bang)
+	await person.place_tile(n, spot, _bang, yaw)
 
 func _tick() -> void:
 	clack.pitch_scale = randf_range(1.25, 1.6)
