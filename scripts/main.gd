@@ -5,8 +5,10 @@ const Tile := preload("res://scripts/tile.gd")
 const Cafe := preload("res://scripts/cafe.gd")
 const FONT := preload("res://fonts/DejaVuSans-Bold.ttf")
 const NAMES := ["إنت", "سالم", "الحاج", "مفتاح"]
-const ROW_LIMIT := 0.42
-const ROW_STEP := 0.11
+const ROW_LIMIT := 0.42   # how far along X the chain may run before it turns
+const Z_NEAR := 0.27      # chain stays between these two on the table
+const Z_FAR := -0.37
+const GAP := 0.004        # air between tiles
 const TABLE_SCALE := 1.25   # played tiles are drawn bigger for phone screens
 
 var rules := Rules.new()
@@ -14,7 +16,7 @@ var cam: Camera3D
 var hand_nodes := {}       # Vector2i -> Node3D
 var table_root: Node3D
 var hand_root: Node3D
-var cursors := {}          # side -> {x, z, dir}
+var cursors := {}          # side -> {pos, heading, sz, turns}
 var info: Label
 var counts: Label
 var side_box: HBoxContainer
@@ -135,8 +137,10 @@ func _build_ui() -> void:
 	side_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	side_box.add_theme_constant_override("separation", 40)
 	root.add_child(side_box)
-	_button(side_box, "◄ يسار", func(): _human_play(selected, -1))
-	_button(side_box, "يمين ►", func(): _human_play(selected, 1))
+	side_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	side_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	side_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	side_box.offset_bottom = -190
 	side_box.visible = false
 	cheat_box = HBoxContainer.new()
 	cheat_box.add_theme_constant_override("separation", 14)
@@ -283,8 +287,8 @@ func _next_turn() -> void:
 	if p == 0 and rules.can_play(0):
 		_status("دورك: اضغط على حجرة مرفوعة")
 		return
-	_status("ما عندكش، دق!" if p == 0 else "دور %s..." % NAMES[p])
-	await get_tree().create_timer(0.9).timeout
+	_status("ما عندكش حجرة تنفع... تخطّيت" if p == 0 else "دور %s..." % NAMES[p])
+	await get_tree().create_timer(1.3 if p == 0 else 0.9).timeout
 	if id != game_id or not await _wait_judge(id):
 		return
 	if rules.over or rules.turn != p:
@@ -521,42 +525,59 @@ func _move_camera(pos: Vector3, rot: Vector3, time: float) -> void:
 	tw.tween_property(cam, "rotation", rot, time)
 	await tw.finished
 
+## Next spot for a tile of `length` on one arm of the chain. When the tile would
+## run off the table the arm turns a corner, like a real game: the right arm
+## bends toward the player, the left arm away, and each comes back inward.
+func _step(c: Dictionary, length: float, across: float) -> Array:
+	var p: Vector3 = c["pos"]
+	var h: Vector3 = c["heading"]
+	var far := p + h * (length + GAP)
+	var out := (absf(far.x) > ROW_LIMIT) if absf(h.x) > 0.5 else (far.z > Z_NEAR or far.z < Z_FAR)
+	if int(c["turns"]) < 2 and out:
+		var n: Vector3
+		if absf(h.x) > 0.5:
+			n = Vector3(0, 0, float(c["sz"]))
+		else:
+			n = Vector3(-signf(p.x) if absf(p.x) > 0.01 else -1.0, 0, 0)
+		# the turning tile lies along its new heading, its long side against the last tile's end
+		p = p + h * (across / 2.0 + GAP) - n * (float(c["across"]) / 2.0)
+		h = n
+		c["turns"] = int(c["turns"]) + 1
+		c["heading"] = h
+	c["pos"] = p + h * (length + GAP)
+	c["across"] = across
+	return [p + h * length / 2.0, h]
+
 func _place(t: Vector2i, side: int, player: int) -> void:
 	var first := rules.chain.is_empty()
 	var ends := rules.play(t, side)
 	var double := t.x == t.y
 	var length: float = Tile.W if double else Tile.L
-	var x := 0.0
-	var z := -0.05
-	var dir := side
+	var centre := Vector3(0, 0, -0.05)
+	var heading := Vector3(side, 0, 0)
 	if first:
-		cursors[-1] = {"x": -length / 2, "z": z, "dir": -1}
-		cursors[1] = {"x": length / 2, "z": z, "dir": 1}
+		cursors[-1] = {"pos": Vector3(-length / 2 - GAP, 0, centre.z), "heading": Vector3(-1, 0, 0), "sz": -1.0, "turns": 0, "across": Tile.L if double else Tile.W}
+		cursors[1] = {"pos": Vector3(length / 2 + GAP, 0, centre.z), "heading": Vector3(1, 0, 0), "sz": 1.0, "turns": 0, "across": Tile.L if double else Tile.W}
+		heading = Vector3(1, 0, 0)
 	else:
-		var c: Dictionary = cursors[side]
-		if absf(c.x + c.dir * length) > ROW_LIMIT:
-			# new row: right arm comes toward the player, left arm goes away
-			c.z += side * ROW_STEP
-			c.dir = -c.dir
-		x = c.x + c.dir * length / 2
-		z = c.z
-		dir = c.dir
-		c.x += c.dir * length
+		var st := _step(cursors[side], length, Tile.L if double else Tile.W)
+		centre = st[0]
+		heading = st[1]
 	var n := Tile.new()
-	# value a sits on -X: put the matching pip toward the chain
-	if dir > 0:
-		n.setup(ends[0], ends[1])
-	else:
-		n.setup(ends[1], ends[0])
+	# value a sits on the tile's -X end: that end is the one touching the chain
+	n.setup(ends[0], ends[1])
 	table_root.add_child(n)
-	var target := Vector3(x, Cafe.TABLE_Y + Tile.H / 2, z)
-	n.rotation.y = PI / 2 if double else 0.0
+	var target := Vector3(centre.x, Cafe.TABLE_Y + Tile.H / 2, centre.z)
+	var yaw := atan2(-heading.z, heading.x) + (PI / 2 if double else 0.0)
 	var person: Node3D = cafe.players[player]
 	var spot := table_root.to_global(target)
 	n.position = table_root.to_local(person.hand_position())
+	n.rotation.y = yaw + randf_range(-0.7, 0.7)
 	var tw := n.create_tween()
-	tw.tween_property(n, "position", target + Vector3(0, 0.17, 0), 0.22)
-	tw.tween_property(n, "position", target, 0.11).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.set_parallel()
+	tw.tween_property(n, "position", target + Vector3(0, 0.17, 0), 0.22).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(n, "rotation:y", yaw, 0.2).set_trans(Tween.TRANS_SINE)
+	tw.chain().tween_property(n, "position", target, 0.11).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await person.slam(spot, _bang)
 
 func _tick() -> void:
@@ -643,12 +664,33 @@ func _tap(pos: Vector2) -> void:
 		return
 	var sides := rules.sides_for(best)
 	side_box.visible = false
-	selected = best
-	if sides.size() == 1:
-		_human_play(best, sides[0])
-	elif sides.size() == 2:
-		side_box.visible = true
+	if best == selected:
+		selected = Vector2i(-1, -1)      # tapping it again puts it back
 		_show_hand()
+		return
+	selected = best
+	if sides.is_empty():
+		_status("هذي ما تنفعش، اختار حجرة مرفوعة")
+		selected = Vector2i(-1, -1)
+		return
+	_show_confirm(sides)
+	_show_hand()
+
+## Asks before the tile goes down: one button when only one end fits, two otherwise.
+func _show_confirm(sides: Array) -> void:
+	for c in side_box.get_children():
+		c.queue_free()
+	if sides.size() == 2:
+		_button(side_box, "◄ يسار", func(): _human_play(selected, -1))
+		_button(side_box, "يمين ►", func(): _human_play(selected, 1))
+	else:
+		var side: int = sides[0]
+		_button(side_box, "تأكيد ✓", func(): _human_play(selected, side))
+	_button(side_box, "إلغاء", func():
+		selected = Vector2i(-1, -1)
+		side_box.visible = false
+		_show_hand())
+	side_box.visible = true
 
 ## Temporary synthesized tile slam (to be replaced by recorded sounds).
 func _make_clack() -> AudioStreamWAV:
