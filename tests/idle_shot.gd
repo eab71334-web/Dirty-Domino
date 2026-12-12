@@ -13,7 +13,7 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 40
-	var states := [[0, 1.0], [1, 2.0], [2, 2.5], [3, 1.0], [4, 2.5], [5, 1.0], [6, 1.0]]
+	var states := []
 	for i in states.size():
 		q._idle_cur = []
 		q._idle_i = q.IDLE_ORDER.find(states[i][0])
@@ -30,11 +30,11 @@ func _ready() -> void:
 	main.cafe.serve(1, "coffee")
 	var end := Vector3(1.09, 0, -0.6)
 	for i in 4:
-		await get_tree().create_timer(1.6).timeout
+		await get_tree().create_timer(2.2).timeout
 		cam.current = true
 		var wp: Vector3 = q.model.global_position
 		var dir := (Vector3(0, 0, 0) - wp).normalized()
-		cam.global_position = wp + dir * 2.0 + dir.cross(Vector3.UP) * 0.8 + Vector3(0, 1.3, 0)
+		cam.global_position = wp + dir * 1.6 + dir.cross(Vector3.UP) * 0.7 + Vector3(0, 1.3, 0)
 		cam.look_at(wp + Vector3(0, 0.95, 0), Vector3.UP)
 		await _snap("walk_%d" % i)
 	get_tree().quit()

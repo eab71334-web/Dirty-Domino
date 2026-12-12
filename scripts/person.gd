@@ -245,6 +245,9 @@ func _wear_cap() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if tray and tray.visible and not _walking:
+		_spd = 0.0
+		_tray_step(delta, 0.0, 0.0)
 	if standing and not busy:
 		_idle_bar()
 	if head >= 0:
@@ -674,6 +677,7 @@ func prepare_entry() -> void:
 	_place(entry[0], 0.0)
 
 var _sway := Vector3.ZERO   # hip sway in model space
+var _walking := false
 var _spd := 0.0             # current walking speed, so we accelerate and brake
 
 func _place(world: Vector3, drop: float) -> void:
@@ -693,7 +697,7 @@ func _walk() -> float:
 		_aimm("lowerleg01" + s, "foot" + s, Vector3(side * 0.03, -cos(a - flex), sin(a - flex)))
 		skel.set_bone_pose_rotation(_bone("foot" + s), Quaternion(Vector3.RIGHT, a - flex))
 		if carrying:
-			_reach(s, to_local(_tray_pt(s)), to_local(model.global_transform * Vector3(side * 0.8, -0.5, -0.3)))
+			_reach(s, to_local(_tray_pt(s)), to_local(model.global_transform * Vector3(side * 0.35, -1.0, -0.45)))
 			continue
 		# arms swing against the legs, elbows a little bent
 		var amp := clampf(_spd / SPEED, 0.0, 1.2)
@@ -705,7 +709,7 @@ func _walk() -> float:
 	# the body leans into the pace and the head stays level
 	var sp := clampf(_spd / SPEED, 0.0, 1.2)
 	_sway = Vector3(-sin(_phase) * 0.022 * sp, 0.0, 0.0)
-	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.05 * sp, 1.0, 0.04 + 0.1 * sp))
+	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.05 * sp, 1.0, 0.04 + (-0.02 if carrying else 0.1) * sp))
 	_aimm("neck01", "head", Vector3(-sin(_phase) * 0.03 * sp, 1.0, -0.03 * sp))
 	return LEG * (1.0 - cos(spread)) * 1.0 + 0.006 * sp * (1.0 - cos(2.0 * _phase))
 
@@ -722,6 +726,7 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 		while true:
 			await get_tree().process_frame
 			if mine != _action:
+				_walking = false
 				return false
 			var dt := minf(get_process_delta_time(), 0.1)
 			var diff := absf(angle_difference(model.rotation.y, want))
@@ -732,6 +737,10 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 				goal = minf(goal, sqrt(2.0 * 1.4 * left) + 0.12)   # brake into the stop
 			_spd = move_toward(_spd, goal, (2.0 if goal > _spd else 3.0) * dt)
 			var step := minf(_spd * dt, left)
+			_walking = true
+			_tray_step(dt, (_spd - _spd_prev) / maxf(dt, 0.001), angle_difference(model.rotation.y, _yaw_prev) / maxf(dt, 0.001))
+			_spd_prev = _spd
+			_yaw_prev = model.rotation.y
 			wp += flat.normalized() * step
 			_phase += step * PI / STRIDE
 			var n := int(floorf(_phase / PI))
@@ -742,6 +751,8 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 			if left - step < 0.002:
 				break
 	_spd = 0.0
+	_spd_prev = 0.0
+	_walking = false
 	_sway = Vector3.ZERO
 	return true
 
@@ -782,7 +793,7 @@ func hold_tray(r_world := Vector3.INF) -> void:
 		var w := _tray_pt(s)
 		if s == "R" and r_world != Vector3.INF:
 			w = r_world
-		_reach(s, to_local(w), to_local(model.global_transform * Vector3(side * 0.8, -0.5, -0.3)))
+		_reach(s, to_local(w), to_local(model.global_transform * Vector3(side * 0.35, -1.0, -0.45)))
 
 ## Right hand goes out to `goal` (or comes back to the tray) while the left keeps the tray.
 func pose_serve(on: bool, goal := Vector3.INF) -> void:
@@ -796,6 +807,28 @@ func pose_serve(on: bool, goal := Vector3.INF) -> void:
 			hold_tray(back.lerp(goal, f))
 		else:
 			hold_tray())
+
+var _tt := Vector2.ZERO     # tray tilt (pitch, roll), sprung
+var _tv := Vector2.ZERO
+var _yaw_prev := 0.0
+var _spd_prev := 0.0
+
+## The tray is a spring-damper: pace changes, turns and each footfall push it,
+## and the wrists have to soak it up.
+func _tray_step(dt: float, accel: float, yawrate: float) -> void:
+	if tray == null or not tray.visible or dt <= 0.0:
+		return
+	var sp := clampf(_spd / SPEED, 0.0, 1.2)
+	var inp := Vector2(accel * 0.045 + sin(2.0 * _phase) * 0.012 * sp,
+		clampf(yawrate * _spd, -3.0, 3.0) * 0.05 + sin(_phase) * 0.018 * sp)
+	var steps := int(ceilf(dt / 0.008))
+	var h := dt / steps
+	for i in steps:
+		_tv += (-110.0 * _tt - 11.0 * _tv + 110.0 * inp) * h
+		_tt += _tv * h
+	_tt = _tt.clampf(-0.14, 0.14)
+	tray.rotation = Vector3(_tt.x, 0.0, _tt.y)
+	tray.position = Vector3(-_tt.y * 0.12, 1.08 + sin(2.0 * _phase) * 0.004 * sp, 0.30 + _tt.x * 0.1)
 
 func put_tray(on: bool) -> void:
 	carrying = on
@@ -822,7 +855,7 @@ func _ready_standing() -> void:
 
 func _make_tray() -> void:
 	tray = Node3D.new()
-	tray.position = Vector3(0, 1.1, 0.34)
+	tray.position = Vector3(0, 1.08, 0.30)
 	tray.visible = false
 	model.add_child(tray)
 	var disc := CylinderMesh.new()
