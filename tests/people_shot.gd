@@ -21,7 +21,7 @@ func _ready() -> void:
 	for sh in shots:
 		var p: Node3D = main.cafe.players[sh[0]]
 		cam.current = true
-		cam.global_position = p.to_global(Vector3(0.0, 1.35, 1.25))
+		cam.global_position = p.to_global(Vector3(0.0, 1.2, 1.9))
 		cam.look_at(p.to_global(Vector3(0.0, 1.2, 0.0)), Vector3.UP)
 		await get_tree().create_timer(0.2).timeout
 		await _snap("person_%d" % sh[0])
