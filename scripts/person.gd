@@ -863,7 +863,7 @@ func _idle_target(state: int, t: float) -> Array:
 		3:  # right hand scratches the back of the neck
 			var sc := sin(t * 7.0) * 0.08
 			return [rest_ua.call(1.0), rest_la.call(1.0),
-				Vector3(-0.7, 0.35, 0.0), Vector3(0.45 + sc, 0.85, -0.1 + sc),
+				Vector3(-0.55, 0.1, 0.1), Vector3(0.9, 0.5 + sc, 0.3 + sc),
 				Vector3(0.03, 1.0, 0.02)]
 		4:  # checks his wrist watch
 			var lift := smoothstep(0.0, 1.0, t) * (1.0 - smoothstep(4.0, 5.0, t))
