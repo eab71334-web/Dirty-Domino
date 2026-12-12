@@ -668,8 +668,11 @@ func prepare_entry() -> void:
 	model.rotation.y = atan2(flat.x, flat.z) - rotation.y
 	_place(entry[0], 0.0)
 
+var _sway := Vector3.ZERO   # hip sway in model space
+var _spd := 0.0             # current walking speed, so we accelerate and brake
+
 func _place(world: Vector3, drop: float) -> void:
-	model.position = to_local(world) + Vector3(0, -drop, 0)
+	model.position = to_local(world) + Vector3(0, -drop, 0) + model.basis.orthonormalized() * _sway
 
 ## Leg, arm and body swing for one frame of the walk cycle. Returns how far
 ## the hips sink as the legs spread.
@@ -688,16 +691,23 @@ func _walk() -> float:
 			_reach(s, to_local(_tray_pt(s)), to_local(model.global_transform * Vector3(side * 0.8, -0.5, -0.3)))
 			continue
 		# arms swing against the legs, elbows a little bent
-		var c := -sin(ph) * 0.5
+		var amp := clampf(_spd / SPEED, 0.0, 1.2)
+		var c := -sin(ph) * 0.5 * amp
 		var e := 0.25 + maxf(c, 0.0) * 0.6
 		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -cos(c), sin(c)))
 		_aimm("lowerarm01" + s, "wrist" + s, Vector3(side * 0.05, -cos(c + e), sin(c + e)))
-	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.035, 1.0, 0.05))
-	return LEG * (1.0 - cos(spread))
+	# the hips shift over the standing leg, the shoulders counter-twist,
+	# the body leans into the pace and the head stays level
+	var sp := clampf(_spd / SPEED, 0.0, 1.2)
+	_sway = Vector3(-sin(_phase) * 0.022 * sp, 0.0, 0.0)
+	_aimm("spine03", "neck01", Vector3(sin(_phase) * 0.05 * sp, 1.0, 0.04 + 0.1 * sp))
+	_aimm("neck01", "head", Vector3(-sin(_phase) * 0.03 * sp, 1.0, -0.03 * sp))
+	return LEG * (1.0 - cos(spread)) * 1.0 + 0.006 * sp * (1.0 - cos(2.0 * _phase))
 
 ## Walk through world points (first one is where we already are).
 func _walk_pts(pts: Array, mine: int) -> bool:
 	var wp: Vector3 = pts[0]
+	_spd = 0.0
 	for i in range(1, pts.size()):
 		var to: Vector3 = pts[i]
 		var flat := Vector3(to.x - wp.x, 0, to.z - wp.z)
@@ -712,7 +722,11 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 			var diff := absf(angle_difference(model.rotation.y, want))
 			model.rotation.y = lerp_angle(model.rotation.y, want, minf(dt * 9.0, 1.0))
 			var left := Vector3(to.x - wp.x, 0, to.z - wp.z).length()
-			var step := minf(SPEED * dt * clampf(1.25 - diff, 0.15, 1.0), left)
+			var goal := SPEED * clampf(1.25 - diff, 0.15, 1.0)
+			if i == pts.size() - 1:
+				goal = minf(goal, sqrt(2.0 * 1.4 * left) + 0.12)   # brake into the stop
+			_spd = move_toward(_spd, goal, (2.0 if goal > _spd else 3.0) * dt)
+			var step := minf(_spd * dt, left)
 			wp += flat.normalized() * step
 			_phase += step * PI / STRIDE
 			var n := int(floorf(_phase / PI))
@@ -722,6 +736,8 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 			_place(wp, _walk())
 			if left - step < 0.002:
 				break
+	_spd = 0.0
+	_sway = Vector3.ZERO
 	return true
 
 ## Slow down, turn to `yaw` (world) and stand still.
@@ -817,15 +833,75 @@ func _make_tray() -> void:
 	mi.material_override = mat
 	tray.add_child(mi)
 
-## Owner behind the counter: wipes a glass while waiting for orders.
+## Waiter behind the counter in his spare time: wipes a glass, leans, checks
+## his watch, scratches his neck, stretches, straightens the cups. Poses blend
+## into each other so nothing pops.
+const IDLE_ORDER := [0, 1, 3, 0, 4, 2, 5, 1, 0, 6]
+var _idle_i := 0
+var _idle_t := 0.0
+var _idle_last := -9.0
+var _idle_cur: Array = []          # ua L, la L, ua R, la R, spine
+var _idle_dur := 7.0
+
+func _idle_target(state: int, t: float) -> Array:
+	var w := sin(t * 1.7) * 0.12
+	var rest_ua := func(side: float) -> Vector3: return Vector3(side * 0.12, -0.9, 0.25)
+	var rest_la := func(side: float) -> Vector3: return Vector3(-side * 0.3, -0.1, 0.95)
+	match state:
+		0:  # wipe a glass with a cloth, hands together in front
+			return [Vector3(0.12, -0.85, 0.3 + w), Vector3(-0.35, 0.1 + w * 0.6, 0.95),
+				Vector3(-0.12, -0.85, 0.3 - w), Vector3(0.35, 0.1 - w * 0.6, 0.95),
+				Vector3(sin(t * 0.5) * 0.02, 1.0, 0.1)]
+		1:  # lean on the counter, hands resting, slow weight shift
+			return [rest_ua.call(1.0), rest_la.call(1.0), rest_ua.call(-1.0), rest_la.call(-1.0),
+				Vector3(sin(t * 0.35) * 0.06, 1.0, 0.24)]
+		2:  # big stretch, arms overhead and a little lean back
+			var up := smoothstep(0.0, 1.5, t) * (1.0 - smoothstep(4.0, 5.5, t))
+			return [Vector3(0.25, -0.9 + 1.8 * up, 0.1 + 0.2 * up), Vector3(0.1, -0.2 + 1.2 * up, 0.15),
+				Vector3(-0.25, -0.9 + 1.8 * up, 0.1 + 0.2 * up), Vector3(-0.1, -0.2 + 1.2 * up, 0.15),
+				Vector3(0.0, 1.0, -0.16 * up)]
+		3:  # right hand scratches the back of the neck
+			var sc := sin(t * 7.0) * 0.08
+			return [rest_ua.call(1.0), rest_la.call(1.0),
+				Vector3(-0.7, 0.35, 0.0), Vector3(0.45 + sc, 0.85, -0.1 + sc),
+				Vector3(0.03, 1.0, 0.02)]
+		4:  # checks his wrist watch
+			var lift := smoothstep(0.0, 1.0, t) * (1.0 - smoothstep(4.0, 5.0, t))
+			return [Vector3(0.18, -0.8, 0.3 + 0.2 * lift), Vector3(-0.35 * lift, 0.1 + 0.7 * lift, 0.9),
+				rest_ua.call(-1.0), rest_la.call(-1.0), Vector3(0.0, 1.0, 0.06 + 0.1 * lift)]
+		5:  # shifts the cups on the counter
+			return [rest_ua.call(1.0), rest_la.call(1.0),
+				Vector3(-0.2, -0.65, 0.65 + w), Vector3(0.1 + w, -0.15, 0.95),
+				Vector3(-0.05, 1.0, 0.2)]
+		_:  # arms folded, looking round the room
+			return [Vector3(0.3, -0.75, 0.45), Vector3(-0.85, 0.05, 0.5),
+				Vector3(-0.3, -0.75, 0.45), Vector3(0.85, 0.05, 0.5),
+				Vector3(sin(t * 0.6) * 0.07, 1.0, 0.08)]
+
 func _idle_bar() -> void:
-	var t := clock * 1.7
-	for s in ["L", "R"]:
-		var side := 1.0 if s == "L" else -1.0
-		var wipe := sin(t + (0.0 if s == "L" else 1.6)) * 0.12
-		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.12, -0.85, 0.3 + wipe))
-		_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.35, 0.1 + wipe * 0.6, 0.95))
-	_aimm("spine03", "neck01", Vector3(sin(clock * 0.5) * 0.02, 1.0, 0.1))
+	var dt := clock - _idle_last
+	if dt > 0.25:
+		_idle_cur = []
+		_idle_t = 0.0
+		_idle_i = randi() % IDLE_ORDER.size()
+		_idle_dur = randf_range(6.0, 9.0)
+	_idle_last = clock
+	_idle_t += dt
+	if _idle_t > _idle_dur:
+		_idle_t = 0.0
+		_idle_i = (_idle_i + 1) % IDLE_ORDER.size()
+		_idle_dur = randf_range(6.0, 9.0)
+	var target := _idle_target(IDLE_ORDER[_idle_i], _idle_t)
+	if _idle_cur.is_empty():
+		_idle_cur = target.duplicate()
+	var f := clampf(minf(dt, 0.1) * 3.0, 0.0, 1.0)
+	for i in 5:
+		_idle_cur[i] = (_idle_cur[i] as Vector3).lerp(target[i], f)
+	_aimm("upperarm01L", "lowerarm01L", _idle_cur[0])
+	_aimm("lowerarm01L", "wristL", _idle_cur[1])
+	_aimm("upperarm01R", "lowerarm01R", _idle_cur[2])
+	_aimm("lowerarm01R", "wristR", _idle_cur[3])
+	_aimm("spine03", "neck01", _idle_cur[4])
 
 ## Runs fn(k) with k easing 0 -> 1 over `time`. False if something took over.
 func _run(time: float, mine: int, fn: Callable) -> bool:
