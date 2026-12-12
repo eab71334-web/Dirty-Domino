@@ -70,6 +70,7 @@ var _action := 0
 var cap_color := Color(0.05, 0.05, 0.06)
 var cap_style := "taqiyah"   # taqiyah, fez, flat, knit, none
 var cap_fabric := ""
+var hide_surface := -1      # generator hat/band prim we replace with our own caps
 var colours: Array = []     # explicit tint for surfaces 1, 2, 3
 var fabrics: Array = []      # fabric ids for surfaces 1, 2, 3 (shirt, trousers, ...)
 
@@ -636,6 +637,10 @@ func _dress() -> void:
 				m.normal_scale = 0.12 if is_skin else 0.3
 				m.roughness = 0.58 if is_skin else 0.95
 				m.uv1_scale = Vector3.ONE * (3.0 if is_skin else 7.0)
+			if i == hide_surface:
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color.a = 0.0
+				pass
 			mi.set_surface_override_material(i, m)
 
 # ---------------------------------------------------------------- entering
