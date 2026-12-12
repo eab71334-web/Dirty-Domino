@@ -68,6 +68,9 @@ var _pole := {}
 var _tween: Tween
 var _action := 0
 var cap_color := Color(0.05, 0.05, 0.06)
+var cap_style := "taqiyah"   # taqiyah, fez, flat, knit, none
+var cap_fabric := ""
+var fabrics: Array = []      # fabric ids for surfaces 1, 2, 3 (shirt, trousers, ...)
 
 ## Entering the cafe: walk from the door, stand beside the chair, sit down.
 signal footstep
@@ -161,24 +164,82 @@ func _wear_cap() -> void:
 		top = maxf(top, box.position.y + box.size.y)
 	var head_rest := skel.get_bone_global_rest(head)
 	var rise := top - head_rest.origin.y
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.092
-	mesh.height = 0.088
-	mesh.is_hemisphere = true
+	if cap_style == "none":
+		return
+	var mesh: Mesh
+	var sc := Vector3(1.0, 1.0, 1.12)
+	var lift := 0.0
+	match cap_style:
+		"fez":
+			var c := CylinderMesh.new()
+			c.top_radius = 0.066
+			c.bottom_radius = 0.083
+			c.height = 0.105
+			mesh = c
+			lift = 0.04
+			sc = Vector3(1.0, 1.0, 1.1)
+		"flat":
+			var h := SphereMesh.new()
+			h.radius = 0.108
+			h.height = 0.1
+			h.is_hemisphere = true
+			mesh = h
+			sc = Vector3(1.0, 0.55, 1.2)
+			lift = 0.004
+		"knit":
+			var h2 := SphereMesh.new()
+			h2.radius = 0.097
+			h2.height = 0.13
+			h2.is_hemisphere = true
+			mesh = h2
+			sc = Vector3(1.0, 1.1, 1.1)
+			lift = -0.004
+		_:
+			var h3 := SphereMesh.new()
+			h3.radius = 0.092
+			h3.height = 0.088
+			h3.is_hemisphere = true
+			mesh = h3
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = cap_color
 	mat.roughness = 1.0
+	if cap_fabric != "":
+		mat.albedo_color = Color.WHITE.lerp(cap_color, 0.3)
+		mat.albedo_texture = fabric_tex(cap_fabric, "c")
+		mat.normal_enabled = true
+		mat.normal_texture = fabric_tex(cap_fabric, "n")
+		mat.uv1_scale = Vector3.ONE * 3.0
 	var cap := MeshInstance3D.new()
 	cap.mesh = mesh
 	cap.material_override = mat
-	cap.scale = Vector3(1.0, 1.0, 1.12)
 	var holder := BoneAttachment3D.new()
 	holder.bone_name = skel.get_bone_name(head)
 	skel.add_child(holder)
 	holder.add_child(cap)
-	var wanted := Transform3D(Basis.IDENTITY, head_rest.origin + Vector3(0, rise - 0.078, 0.012))
+	var wanted := Transform3D(Basis.IDENTITY, head_rest.origin + Vector3(0, rise - 0.078 + lift, 0.012))
 	var local := head_rest.affine_inverse() * wanted
-	cap.transform = Transform3D(local.basis * Basis.from_scale(Vector3(1.0, 1.0, 1.12)), local.origin)
+	cap.transform = Transform3D(local.basis * Basis.from_scale(sc), local.origin)
+	var extra := MeshInstance3D.new()
+	if cap_style == "fez":
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.003
+		cm.bottom_radius = 0.003
+		cm.height = 0.1
+		extra.mesh = cm
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = Color(0.02, 0.02, 0.02)
+		extra.material_override = cmat
+		extra.position = Vector3(0.0, 0.0, -0.09)
+		extra.rotation.x = 0.3
+		cap.add_child(extra)
+	elif cap_style == "flat":
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.15, 0.008, 0.07)
+		extra.mesh = bm
+		extra.material_override = mat
+		extra.position = Vector3(0.0, 0.0, 0.1)
+		extra.scale = Vector3(1.0, 1.0 / 0.55, 0.85)
+		cap.add_child(extra)
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -537,22 +598,43 @@ func sneak() -> void:
 	await _glide(_rest[s], 0.35, mine)
 
 ## Cloth weave and skin variation on top of the model's flat colours.
+static var _fab_cache := {}
+
+static func fabric_tex(id: String, kind: String) -> Texture2D:
+	var key := id + kind
+	if not _fab_cache.has(key):
+		_fab_cache[key] = load("res://assets/fabric/%s_%s.jpg" % [id, kind])
+	return _fab_cache[key]
+
 func _dress() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		for i in mini(mi.mesh.get_surface_count(), 3):
+		for i in mini(mi.mesh.get_surface_count(), 4):
 			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if src == null:
 				continue
 			var m := src.duplicate() as BaseMaterial3D
 			var is_skin := i == 0
+			var fab := ""
+			if not is_skin and i - 1 < fabrics.size():
+				fab = fabrics[i - 1]
 			if not is_skin:
 				m.albedo_color = src.albedo_color * cloth_tint
-			m.albedo_texture = SKIN_C if is_skin else CLOTH_C
-			m.normal_enabled = true
-			m.normal_texture = SKIN_N if is_skin else CLOTH_N
-			m.normal_scale = 0.12 if is_skin else 0.3
-			m.roughness = 0.58 if is_skin else 0.95
-			m.uv1_scale = Vector3.ONE * (3.0 if is_skin else 7.0)
+			if fab != "":
+				# a real woven cloth: its own colour, lightly tinted by the garment colour
+				m.albedo_color = Color.WHITE.lerp(src.albedo_color, 0.35) * cloth_tint
+				m.albedo_texture = fabric_tex(fab, "c")
+				m.normal_enabled = true
+				m.normal_texture = fabric_tex(fab, "n")
+				m.normal_scale = 0.8
+				m.roughness = 0.9
+				m.uv1_scale = Vector3.ONE * 5.0
+			else:
+				m.albedo_texture = SKIN_C if is_skin else CLOTH_C
+				m.normal_enabled = true
+				m.normal_texture = SKIN_N if is_skin else CLOTH_N
+				m.normal_scale = 0.12 if is_skin else 0.3
+				m.roughness = 0.58 if is_skin else 0.95
+				m.uv1_scale = Vector3.ONE * (3.0 if is_skin else 7.0)
 			mi.set_surface_override_material(i, m)
 
 # ---------------------------------------------------------------- entering
