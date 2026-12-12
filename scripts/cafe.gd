@@ -253,6 +253,7 @@ func _bar() -> void:
 	owner_npc.position = HOME
 	owner_npc.chatter = true
 	owner_npc.fabrics = ["f019", "f010", "f003"]
+	owner_npc.colours = [Color(0.45, 0.58, 0.3), Color(0.08, 0.05, 0.04), Color(0.15, 0.13, 0.1)]
 	owner_npc.setup(OWNER, Color(0.85, 0.82, 0.74))
 	add_child(owner_npc)
 	# signs
@@ -573,13 +574,13 @@ func _people() -> void:
 	# Opponents: right, across, left
 	players[1] = _person(Vector3(1.02, 0, 0), -PI / 2, P10, Color(0.45, 0.4, 0.33),
 		[DOOR, Vector3(-1.75, 0, -1.55), Vector3(1.7, 0, -1.55), Vector3(1.7, 0, -0.6)], -0.6, Color.WHITE,
-		{"fab": ["f036", "f010", "f022"], "cap": "flat", "capfab": "f010"})
+		{"fab": ["f036", "f010", "f022"], "col": [Color(0.13, 0.2, 0.38), Color(0.1, 0.07, 0.05), Color(0.2, 0.2, 0.22)], "cap": "flat", "capfab": "f010"})
 	players[2] = _person(Vector3(0, 0, -0.9), 0.0, HAJ, Color(0.75, 0.73, 0.68),
 		[DOOR, Vector3(-1.7, 0, -1.3), Vector3(-0.6, 0, -1.3)], -0.6, Color.WHITE,
-		{"fab": ["f045", "f010", "f012"], "cap": "taqiyah"})
+		{"fab": ["f045", "f010", "f012"], "col": [Color(0.93, 0.9, 0.8), Color(0.1, 0.07, 0.05), Color(0.55, 0.52, 0.45)], "cap": "taqiyah"})
 	players[3] = _person(Vector3(-1.02, 0, 0), PI / 2, P12, Color(0.5, 0.06, 0.07),
 		[DOOR, Vector3(-1.8, 0, -1.0)], 0.6, Color.WHITE,
-		{"fab": ["f044", "f010", "f030"], "cap": "fez"})
+		{"fab": ["f044", "f010", "f030"], "col": [Color(0.45, 0.13, 0.1), Color(0.08, 0.05, 0.04), Color(0.12, 0.12, 0.14)], "cap": "fez"})
 	# our own arms
 	var me := Person.new()
 	me.first_person = true
@@ -597,8 +598,8 @@ func _people() -> void:
 	cylinder(0.026, 0.02, 0.065, Vector3(-1.1, 0.796, -2.2), tea)
 	cylinder(0.026, 0.02, 0.065, Vector3(-1.5, 0.796, -2.4), tea)
 	cylinder(0.05, 0.04, 0.02, Vector3(-1.3, 0.77, -2.3), _plain(Color(0.2, 0.2, 0.2), 0.5))   # ashtray
-	(_person(Vector3(-0.58, 0, -2.3), -PI / 2, P13, Color(0.3, 0.3, 0.32), [], 0.0, Color.WHITE, {"fab": ["f060", "f010", "f039"], "cap": "flat", "capfab": "f028"}) as Person).chatter = true
-	(_person(Vector3(-2.02, 0, -2.3), PI / 2, P11, Color(0.15, 0.2, 0.3), [], 0.0, Color.WHITE, {"fab": ["f032", "f010", "f023"], "cap": "knit"}) as Person).chatter = true
+	(_person(Vector3(-0.58, 0, -2.3), -PI / 2, P13, Color(0.3, 0.3, 0.32), [], 0.0, Color.WHITE, {"fab": ["f060", "f010", "f039"], "col": [Color(0.3, 0.32, 0.36), Color(0.08, 0.05, 0.04), Color(0.14, 0.14, 0.16)], "cap": "flat", "capfab": "f028"}) as Person).chatter = true
+	(_person(Vector3(-2.02, 0, -2.3), PI / 2, P11, Color(0.15, 0.2, 0.3), [], 0.0, Color.WHITE, {"fab": ["f032", "f010", "f023"], "col": [Color(0.12, 0.42, 0.42), Color(0.08, 0.05, 0.04), Color(0.3, 0.24, 0.16)], "cap": "knit"}) as Person).chatter = true
 
 func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Array, side: float, tint := Color.WHITE, look := {}) -> Node3D:
 	# the chair stays put when the player walks in, so it is not their child
@@ -613,6 +614,7 @@ func _person(pos: Vector3, yaw: float, scene: PackedScene, cap: Color, entry: Ar
 	root.side_x = side
 	root.cloth_tint = tint
 	root.fabrics = look.get("fab", [])
+	root.colours = look.get("col", [])
 	root.cap_style = look.get("cap", "taqiyah")
 	root.cap_fabric = look.get("capfab", "")
 	root.setup(scene, cap)

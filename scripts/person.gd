@@ -70,6 +70,7 @@ var _action := 0
 var cap_color := Color(0.05, 0.05, 0.06)
 var cap_style := "taqiyah"   # taqiyah, fez, flat, knit, none
 var cap_fabric := ""
+var colours: Array = []     # explicit tint for surfaces 1, 2, 3
 var fabrics: Array = []      # fabric ids for surfaces 1, 2, 3 (shirt, trousers, ...)
 
 ## Entering the cafe: walk from the door, stand beside the chair, sit down.
@@ -204,7 +205,7 @@ func _wear_cap() -> void:
 	mat.albedo_color = cap_color
 	mat.roughness = 1.0
 	if cap_fabric != "":
-		mat.albedo_color = Color.WHITE.lerp(cap_color, 0.3)
+		mat.albedo_color = cap_color
 		mat.albedo_texture = fabric_tex(cap_fabric, "c")
 		mat.normal_enabled = true
 		mat.normal_texture = fabric_tex(cap_fabric, "n")
@@ -621,7 +622,7 @@ func _dress() -> void:
 				m.albedo_color = src.albedo_color * cloth_tint
 			if fab != "":
 				# a real woven cloth: its own colour, lightly tinted by the garment colour
-				m.albedo_color = Color.WHITE.lerp(src.albedo_color, 0.35) * cloth_tint
+				m.albedo_color = colours[i - 1] if i - 1 < colours.size() else src.albedo_color * cloth_tint
 				m.albedo_texture = fabric_tex(fab, "c")
 				m.normal_enabled = true
 				m.normal_texture = fabric_tex(fab, "n")
