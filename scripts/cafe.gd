@@ -438,62 +438,62 @@ class LogoArt extends Control:
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := size.x / 2.0 - 10.0
-		draw_arc(c, r, 0.0, TAU, 96, GOLD, 7.0, true)
-		draw_arc(c, r - 16.0, 0.0, TAU, 96, GOLD, 2.0, true)
+		draw_arc(c, r, 0.0, TAU, 128, GOLD, 14.0, true)
+		draw_arc(c, r - 32.0, 0.0, TAU, 128, GOLD, 4.0, true)
 		for i in 16:
 			var a := TAU * i / 16.0
-			var p := c + Vector2(cos(a), sin(a)) * (r - 8.0)
-			var d := 7.0 if i % 2 == 0 else 4.0
+			var p := c + Vector2(cos(a), sin(a)) * (r - 16.0)
+			var d := 14.0 if i % 2 == 0 else 8.0
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), GOLD)
 		# two tilted domino tiles under the name
 		for k in 2:
-			var tile_c := c + Vector2(-46.0 + k * 92.0, 70.0)
+			var tile_c := c + Vector2(-92.0 + k * 184.0, 150.0)
 			var rot := -0.25 + k * 0.5
 			var xf := Transform2D(rot, tile_c)
 			draw_set_transform_matrix(xf)
-			draw_rect(Rect2(Vector2(-34, -17), Vector2(68, 34)), Color(0.93, 0.89, 0.78))
-			draw_line(Vector2(0, -15), Vector2(0, 15), Color(0.12, 0.08, 0.05), 2.0)
-			var pips := [Vector2(-22, -8), Vector2(-22, 8), Vector2(-11, 0)] if k == 0 else [Vector2(11, 0), Vector2(22, -8), Vector2(22, 8)]
+			draw_rect(Rect2(Vector2(-68, -34), Vector2(136, 68)), Color(0.93, 0.89, 0.78))
+			draw_line(Vector2(0, -30), Vector2(0, 30), Color(0.12, 0.08, 0.05), 4.0)
+			var pips := [Vector2(-44, -16), Vector2(-44, 16), Vector2(-22, 0)] if k == 0 else [Vector2(22, 0), Vector2(44, -16), Vector2(44, 16)]
 			for q in pips:
-				draw_circle(q, 4.0, Color(0.12, 0.08, 0.05))
-			draw_circle(Vector2(-22, 0) if k == 1 else Vector2(22, 0), 3.5, Color(0.12, 0.08, 0.05))
+				draw_circle(q, 8.0, Color(0.12, 0.08, 0.05))
+			draw_circle(Vector2(-44, 0) if k == 1 else Vector2(44, 0), 7.0, Color(0.12, 0.08, 0.05))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 ## Game cover printed in the circle at the middle of the felt.
 func _felt_logo() -> void:
 	var vp := SubViewport.new()
-	vp.size = Vector2i(512, 512)
+	vp.size = Vector2i(1024, 1024)
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(vp)
 	var art := LogoArt.new()
-	art.custom_minimum_size = Vector2(512, 512)
-	art.size = Vector2(512, 512)
+	art.custom_minimum_size = Vector2(1024, 1024)
+	art.size = Vector2(1024, 1024)
 	vp.add_child(art)
 	var name_l := Label.new()
 	name_l.text = "خانة وغش"
 	name_l.add_theme_font_override("font", FONT)
-	name_l.add_theme_font_size_override("font_size", 104)
+	name_l.add_theme_font_size_override("font_size", 210)
 	name_l.add_theme_color_override("font_color", Color(0.95, 0.76, 0.34))
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.size = Vector2(512, 130)
-	name_l.position = Vector2(0, 150)
+	name_l.size = Vector2(1024, 260)
+	name_l.position = Vector2(0, 300)
 	art.add_child(name_l)
 	var sub := Label.new()
 	sub.text = "DIRTY DOMINO"
 	sub.add_theme_font_override("font", FONT)
-	sub.add_theme_font_size_override("font_size", 32)
+	sub.add_theme_font_size_override("font_size", 62)
 	sub.add_theme_color_override("font_color", Color(0.95, 0.76, 0.34))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.size = Vector2(512, 44)
-	sub.position = Vector2(0, 100)
+	sub.size = Vector2(1024, 80)
+	sub.position = Vector2(0, 200)
 	art.add_child(sub)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(0.46, 0.46)
+	plane.size = Vector2(0.62, 0.62)
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = vp.get_texture()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1, 1, 1, 0.62)
+	m.albedo_color = Color(1, 1, 1, 0.82)
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
