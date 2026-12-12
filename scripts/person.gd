@@ -602,8 +602,7 @@ func _walk() -> float:
 		_aimm("lowerleg01" + s, "foot" + s, Vector3(side * 0.03, -cos(a - flex), sin(a - flex)))
 		skel.set_bone_pose_rotation(_bone("foot" + s), Quaternion(Vector3.RIGHT, a - flex))
 		if carrying:
-			_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -0.9, 0.12))
-			_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.15, 0.02, 1.0))
+			_reach(s, to_local(_tray_pt(s)), to_local(model.global_transform * Vector3(side * 0.8, -0.5, -0.3)))
 			continue
 		# arms swing against the legs, elbows a little bent
 		var c := -sin(ph) * 0.5
@@ -667,12 +666,32 @@ func walk_route(pts: Array, yaw: float) -> bool:
 		busy = false
 	return ok
 
-## Arms reach out to put something down (on) or come back (off).
-func pose_serve(on: bool) -> void:
+## Where a hand rests under the tray (world position of the wrist).
+func _tray_pt(s: String) -> Vector3:
+	var side := 1.0 if s == "L" else -1.0
+	return tray.global_transform * Vector3(side * 0.1, -0.035, 0.0)
+
+## Both hands on the tray; the right one may be sent to `r_world` instead.
+func hold_tray(r_world := Vector3.INF) -> void:
+	for s in ["L", "R"]:
+		var side := 1.0 if s == "L" else -1.0
+		var w := _tray_pt(s)
+		if s == "R" and r_world != Vector3.INF:
+			w = r_world
+		_reach(s, to_local(w), to_local(model.global_transform * Vector3(side * 0.8, -0.5, -0.3)))
+
+## Right hand goes out to `goal` (or comes back to the tray) while the left keeps the tray.
+func pose_serve(on: bool, goal := Vector3.INF) -> void:
 	_action += 1
 	var mine := _action
 	busy = true
-	await _run(0.35, mine, func(k: float): serve_pose(k if on else 1.0 - k))
+	var back := _tray_pt("R")
+	await _run(0.3, mine, func(k: float):
+		var f := k if on else 1.0 - k
+		if goal != Vector3.INF:
+			hold_tray(back.lerp(goal, f))
+		else:
+			hold_tray())
 
 func put_tray(on: bool) -> void:
 	carrying = on
@@ -724,13 +743,6 @@ func _idle_bar() -> void:
 		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.12, -0.85, 0.3 + wipe))
 		_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.35, 0.1 + wipe * 0.6, 0.95))
 	_aimm("spine03", "neck01", Vector3(sin(clock * 0.5) * 0.02, 1.0, 0.1))
-
-## Arms out in front, setting something down on the table.
-func serve_pose(k: float) -> void:
-	for s in ["L", "R"]:
-		var side := 1.0 if s == "L" else -1.0
-		_aimm("upperarm01" + s, "lowerarm01" + s, Vector3(side * 0.15, -0.8 + 0.5 * k, 0.4 + 0.3 * k))
-		_aimm("lowerarm01" + s, "wrist" + s, Vector3(-side * 0.12, -0.15 * k, 1.0))
 
 ## Runs fn(k) with k easing 0 -> 1 over `time`. False if something took over.
 func _run(time: float, mine: int, fn: Callable) -> bool:

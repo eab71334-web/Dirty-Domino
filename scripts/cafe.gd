@@ -31,8 +31,8 @@ const RIM_Y := 0.012
 const HOLE := {0: Vector3(0.62, 0, 0.38), 1: Vector3(0.6, 0, -0.4),
 	2: Vector3(-0.58, 0, -0.42), 3: Vector3(-0.6, 0, 0.4)}
 const HANDLE := Vector3(0.0505, 0.034, 0.0)   # the finger goes through the loop of the cup handle
-const CUP_SPOT := {0: Vector3(0.8, 0, 0.5), 1: Vector3(0.8, 0, -0.3),
-	2: Vector3(-0.45, 0, -0.76), 3: Vector3(-0.8, 0, -0.3)}
+const CUP_SPOT := {0: Vector3(0.67, 0, 0.5), 1: Vector3(0.67, 0, -0.3),
+	2: Vector3(-0.45, 0, -0.67), 3: Vector3(-0.67, 0, -0.3)}
 
 signal delivered(seat: int, kind: String)
 signal sipped(seat: int, level: float)
@@ -771,6 +771,15 @@ func clear_cups() -> void:
 			cups[s].queue_free()
 	cups = {}
 
+func _serve_move(w: Node3D, n: Node3D, from: Vector3, to: Vector3, grip: Vector3, time: float) -> void:
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		_slide(k, n, from, to)
+		w.hold_tray(n.global_position + grip), 0.0, 1.0, time)
+	await tw.finished
+	n.global_position = to
+	w.hold_tray(to + grip)
+
 func _slide(k: float, drink: Node3D, from: Vector3, to: Vector3) -> void:
 	drink.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * 0.1, 0)
 
@@ -801,18 +810,30 @@ func serve(seat: int, kind: String) -> void:
 	var yaw := atan2(-spot_at.x, -spot_at.z)
 	if not await w.walk_route(route, yaw):
 		return
-	await w.pose_serve(true)
 	var cup := CUP_SPOT[seat] as Vector3
 	var to := Vector3(cup.x, TABLE_Y + RIM_Y, cup.z)
+	# 1) the right hand takes the saucer off the tray and sets it on the table
+	var sa: Node3D = drink.get_meta("saucer") if drink.has_meta("saucer") else null
+	if sa:
+		var gt := sa.global_transform
+		sa.get_parent().remove_child(sa)
+		add_child(sa)
+		sa.global_transform = gt
+		var sfrom := sa.global_position
+		await w.pose_serve(true, sfrom + Vector3(0.0, 0.03, 0.0))
+		await _serve_move(w, sa, sfrom, to, Vector3(0.0, 0.03, 0.0), 0.5)
+		await w.pose_serve(false, to + Vector3(0.0, 0.1, 0.0))
+	# 2) then the cup, by its handle, lowered onto the saucer
+	var cfrom := drink.global_position
+	var grip := Vector3(0.0, 0.03, 0.0)
+	await w.pose_serve(true, cfrom + grip)
 	drink.reparent(self)
-	var from := drink.global_position
-	var tw := create_tween()
-	tw.tween_method(_slide.bind(drink, from, to), 0.0, 1.0, 0.45)
-	await tw.finished
-	drink.global_position = to
+	await _serve_move(w, drink, cfrom, to, grip, 0.5)
 	place_cup(seat, drink)
+	if sa:
+		saucers[seat] = sa
 	delivered.emit(seat, kind)
-	await w.pose_serve(false)
+	await w.pose_serve(false, to + Vector3(0.0, 0.1, 0.0))
 	route.reverse()
 	await w.walk_route(route, 0.0)
 	w.put_tray(false)
