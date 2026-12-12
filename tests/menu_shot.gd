@@ -12,22 +12,22 @@ func _ready() -> void:
 	Profile.d["quest"] = {"play": 2, "win": 1}
 	var m = load("res://scenes/menu.tscn").instantiate()
 	add_child(m)
-	await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(2.0).timeout
 	await _snap("menu_home")
 	m._open_play()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 	await _snap("menu_play")
 	m._open_shop()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 	await _snap("menu_shop")
 	m._shop_tab("title")
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 	await _snap("menu_titles")
 	m._open_daily()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 	await _snap("menu_daily")
 	m._open_quests()
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.3).timeout
 	await _snap("menu_quests")
 	m._open_profile()
 	await get_tree().create_timer(0.4).timeout

@@ -398,14 +398,14 @@ func _menu_column() -> void:
 	col.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	col.offset_right = -60
-	col.offset_top = 40
-	col.add_theme_constant_override("separation", 14)
+	col.offset_right = -50
+	col.offset_top = 6
+	col.add_theme_constant_override("separation", 10)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	ui.add_child(col)
 	# two tilted tiles, a double six and a double five, as the emblem
 	var emblem := Control.new()
-	emblem.custom_minimum_size = Vector2(460, 92)
+	emblem.custom_minimum_size = Vector2(500, 70)
 	col.add_child(emblem)
 	for k in 2:
 		var tp := TilePic.new()
@@ -413,37 +413,37 @@ func _menu_column() -> void:
 		tp.pip = Color(0.1, 0.06, 0.04)
 		tp.a = 6 if k == 0 else 5
 		tp.b = tp.a
-		tp.scale = Vector2(0.62, 0.62)
-		tp.position = Vector2(100 + k * 130, 6)
+		tp.scale = Vector2(0.55, 0.55)
+		tp.position = Vector2(140 + k * 120, -4)
 		tp.pivot_offset = Vector2(95, 50)
 		tp.rotation = -0.2 + k * 0.4
 		emblem.add_child(tp)
 	var logo_wrap := Control.new()
-	logo_wrap.custom_minimum_size = Vector2(460, 124)
+	logo_wrap.custom_minimum_size = Vector2(500, 104)
 	col.add_child(logo_wrap)
-	var shadow := _label(logo_wrap, "خانة وغش", 108, Color(0.25, 0.12, 0.02))
+	var shadow := _label(logo_wrap, "خانة وغش", 92, Color(0.25, 0.12, 0.02))
 	shadow.add_theme_constant_override("outline_size", 0)
 	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shadow.offset_top = 6
 	shadow.offset_left = 5
 	shadow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var logo := _label(logo_wrap, "خانة وغش", 108, GOLD)
+	var logo := _label(logo_wrap, "خانة وغش", 92, GOLD)
 	logo.add_theme_color_override("font_outline_color", Color(0.3, 0.14, 0.03))
 	logo.add_theme_constant_override("outline_size", 8)
 	logo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(Ornament.new(460))
+	col.add_child(Ornament.new(500))
 	var sub := _label(col, "D I R T Y   D O M I N O", 26, CREAM)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.modulate = Color(1, 1, 1, 0.85)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
 	col.add_child(gap)
-	play_btn = _btn(col, "العب", 64, GOLD, Color(0.14, 0.07, 0.02), _open_play, Vector2(460, 108))
-	play_btn.pivot_offset = Vector2(230, 54)
+	play_btn = _btn(col, "العب", 60, GOLD, Color(0.14, 0.07, 0.02), _open_play, Vector2(500, 96))
+	play_btn.pivot_offset = Vector2(250, 48)
 	for st in ["normal", "hover", "pressed"]:
 		var sbx: StyleBoxFlat = play_btn.get_theme_stylebox(st).duplicate()
-		sbx.set_corner_radius_all(54)
+		sbx.set_corner_radius_all(48)
 		sbx.shadow_color = Color(1.0, 0.75, 0.25, 0.55)
 		sbx.shadow_size = 22
 		sbx.shadow_offset = Vector2.ZERO
@@ -467,12 +467,12 @@ func _menu_column() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	col.add_child(row)
-	var online := _btn(row, "أونلاين   قريباً", 26, Color(0.2, 0.2, 0.24), Color(0.8, 0.8, 0.85), func(): _toast("اللعب أونلاين يحتاج سيرفر، لسه مش جاهز", false), Vector2(223, 66))
+	var online := _btn(row, "أونلاين   قريباً", 26, Color(0.2, 0.2, 0.24), Color(0.8, 0.8, 0.85), func(): _toast("اللعب أونلاين يحتاج سيرفر، لسه مش جاهز", false), Vector2(243, 60))
 	online.modulate = Color(1, 1, 1, 0.85)
-	_btn(row, "تحدّي يومي", 26, WOOD_L, CREAM, _open_quests, Vector2(223, 66))
+	_btn(row, "تحدّي يومي", 26, WOOD_L, CREAM, _open_quests, Vector2(243, 60))
 
 func _nav(parent: Node, text: String, icon: String, cb: Callable) -> Button:
-	var b := _btn(parent, "", 22, Color(0.07, 0.045, 0.03, 0.9), CREAM, cb, Vector2(168, 92))
+	var b := _btn(parent, "", 22, Color(0.07, 0.045, 0.03, 0.9), CREAM, cb, Vector2(160, 84))
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
