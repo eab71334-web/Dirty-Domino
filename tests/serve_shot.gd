@@ -21,11 +21,12 @@ func _ready() -> void:
 	main.cafe.serve(1, "coffee")
 	var end := Vector3(1.09, 0, -0.6)
 	var t := 0.0
-	while t < 40.0 and w.global_position.distance_to(end) > 1.3:
+	while t < 40.0 and w.model.global_position.distance_to(end) > 1.3:
 		await get_tree().create_timer(0.1).timeout
 		t += 0.1
 	var n := 0
 	for i in 16:
+		cam.current = true
 		cam.global_position = Vector3(1.9, 1.5, -0.1)
 		cam.look_at(Vector3(0.95, 1.0, -0.45), Vector3.UP)
 		await _snap("serve_%02d" % i)
