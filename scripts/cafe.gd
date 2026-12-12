@@ -493,7 +493,7 @@ func _felt_logo() -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = vp.get_texture()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1, 1, 1, 0.82)
+	m.albedo_color = Color(0.72, 0.66, 0.5, 0.85)
 	m.roughness = 1.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
