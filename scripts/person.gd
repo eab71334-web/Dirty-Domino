@@ -667,7 +667,7 @@ func _mend_clothes() -> void:
 		var cm := CylinderMesh.new()
 		cm.top_radius = rad
 		cm.bottom_radius = rad
-		cm.height = 0.05
+		cm.height = 0.1
 		cm.radial_segments = 20
 		cm.rings = 1
 		cuff.mesh = cm
@@ -675,7 +675,7 @@ func _mend_clothes() -> void:
 		var local := rest.affine_inverse()
 		var up := (local.basis * ax).normalized()
 		var q := Quaternion(Vector3.UP, up)
-		cuff.transform = Transform3D(Basis(q), local * (a + ax * (tmax - 0.015)))
+		cuff.transform = Transform3D(Basis(q), local * (a + ax * (tmax - 0.04)))
 		var att := BoneAttachment3D.new()
 		att.bone_name = skel.get_bone_name(ia)
 		skel.add_child(att)
