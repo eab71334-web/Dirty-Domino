@@ -828,7 +828,7 @@ func _tray_step(dt: float, accel: float, yawrate: float) -> void:
 		_tt += _tv * h
 	_tt = _tt.clampf(-0.14, 0.14)
 	tray.rotation = Vector3(_tt.x, 0.0, _tt.y)
-	tray.position = Vector3(-_tt.y * 0.12, 1.08 + sin(2.0 * _phase) * 0.004 * sp, 0.30 + _tt.x * 0.1)
+	tray.position = Vector3(-_tt.y * 0.12, 1.1 + sin(2.0 * _phase) * 0.004 * sp, 0.23 + _tt.x * 0.1)
 
 func put_tray(on: bool) -> void:
 	carrying = on
@@ -855,7 +855,7 @@ func _ready_standing() -> void:
 
 func _make_tray() -> void:
 	tray = Node3D.new()
-	tray.position = Vector3(0, 1.08, 0.30)
+	tray.position = Vector3(0, 1.1, 0.23)
 	tray.visible = false
 	model.add_child(tray)
 	var disc := CylinderMesh.new()
