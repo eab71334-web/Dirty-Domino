@@ -20,6 +20,12 @@ const TABLE := preload("res://assets/table/domino_table.glb")
 const CHAIR := preload("res://assets/chair/cafe_chair.gltf")
 const FLOOR_T := preload("res://assets/tex/floor_tile.jpg")
 const WALL_T := preload("res://assets/tex/wall_plaster.jpg")
+const SAND_C := preload("res://assets/tex/wall_sand_c.jpg")
+const SAND_N := preload("res://assets/tex/wall_sand_n.jpg")
+const SAND_R := preload("res://assets/tex/wall_sand_r.jpg")
+const BRICK_C := preload("res://assets/tex/wall_brick_c.jpg")
+const BRICK_N := preload("res://assets/tex/wall_brick_n.jpg")
+const BRICK_R := preload("res://assets/tex/wall_brick_r.jpg")
 const RUG_T := preload("res://assets/tex/rug.jpg")
 const POSTERS := [
 	preload("res://assets/tex/poster_palm.jpg"),
@@ -106,13 +112,14 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------ room
 
 func _room() -> void:
-	var plaster := _textured(WALL_T, 0.55, Color(0.78, 0.74, 0.68), 0.95)
+	var plaster := _pbr(SAND_C, SAND_N, SAND_R, 0.5, Color(0.86, 0.8, 0.7))
+	var brick := _pbr(BRICK_C, BRICK_N, BRICK_R, 0.6, Color(0.8, 0.72, 0.68))
 	var paint := _plain(Color(0.07, 0.16, 0.14), 0.8)
 	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
 	var tiles := _textured(FLOOR_T, 1.25, Color(0.68, 0.65, 0.62), 0.55)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, -0.05, -0.4), tiles)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, 3.05, -0.4), _plain(Color(0.09, 0.08, 0.07), 1.0))
-	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, BACK_Z - 0.05), plaster)
+	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, BACK_Z - 0.05), brick)
 	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, BACK_Z + 0.02), paint)
 	box(Vector3(5, 0.04, 0.06), Vector3(0, 0.9, BACK_Z + 0.03), dark)
 	# right wall
@@ -964,6 +971,17 @@ func _plain(c: Color, rough: float, metal: float = 0.0) -> StandardMaterial3D:
 func _glass(c: Color) -> StandardMaterial3D:
 	var m := _plain(c, 0.05)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func _pbr(c: Texture2D, n: Texture2D, r: Texture2D, per_metre: float, tint: Color) -> StandardMaterial3D:
+	var m := _plain(tint, 1.0)
+	m.albedo_texture = c
+	m.normal_enabled = true
+	m.normal_texture = n
+	m.normal_scale = 1.2
+	m.roughness_texture = r
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * per_metre
 	return m
 
 func _textured(tex: Texture2D, per_metre: float, tint: Color, rough: float) -> StandardMaterial3D:
