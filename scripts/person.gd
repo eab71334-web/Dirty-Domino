@@ -657,10 +657,11 @@ func _mend_clothes() -> void:
 		for v in sv:
 			var r := (to_skel * v) - a
 			var t := r.dot(ax)
-			if t > tmax - 0.04:
-				rs += (r - ax * t).length()
+			var lat := (r - ax * t).length()
+			if t > tmax - 0.04 and t <= tmax + 0.001 and lat < 0.1:
+				rs += lat
 				n += 1
-		var rad := (rs / maxi(n, 1)) + 0.004
+		var rad := clampf((rs / maxi(n, 1)) + 0.004, 0.03, 0.09)
 		var rest := skel.get_bone_global_rest(ia)
 		var cuff := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
