@@ -1201,7 +1201,7 @@ func _props() -> void:
 	# calligraphy frame
 	_sb(Vector3(0.03, 0.36, 0.52), Vector3(-2.33, 1.75, -0.3), brass)
 	_sb(Vector3(0.02, 0.3, 0.46), Vector3(-2.318, 1.75, -0.3), _plain(Color(0.04, 0.12, 0.09), 0.8))
-	var cal := _sign("ما شاء الله", Vector3(-2.305, 1.75, -0.3), PI / 2, 46, Color(0.95, 0.8, 0.4))
+	var cal := _sign("ما شاء الله", Vector3(-2.305, 1.75, -0.3), PI / 2, 34, Color(0.95, 0.8, 0.4))
 	cal.outline_size = 2
 	# light switch and socket near the door
 	_sb(Vector3(0.012, 0.08, 0.08), Vector3(-2.345, 1.25, -0.72), white)
