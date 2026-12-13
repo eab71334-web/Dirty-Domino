@@ -12,7 +12,7 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 70
-	var views := [[Vector3(0.5, 1.6, 2.3), Vector3(0, 1.2, -3.2)], [Vector3(-1.6, 1.6, 0.8), Vector3(2.4, 1.3, -0.8)], [Vector3(1.8, 1.7, 1.8), Vector3(-2.4, 1.0, -2.0)]]
+	var views := [[Vector3(0.5, 1.6, 2.3), Vector3(0, 1.2, -3.2)], [Vector3(-1.6, 1.6, 0.8), Vector3(2.4, 1.3, -0.8)], [Vector3(1.8, 1.7, 1.8), Vector3(-2.4, 1.0, -2.0)], [Vector3(-1.2, 1.5, 0.9), Vector3(2.3, 1.6, 0.3)], [Vector3(1.2, 1.6, 0.8), Vector3(-2.3, 1.5, 0.3)], [Vector3(0.2, 1.5, -0.9), Vector3(-1.0, 0.7, -3.0)], [Vector3(0.0, 1.5, -0.8), Vector3(1.4, 1.1, -2.1)]]
 	for i in views.size():
 		cam.current = true
 		cam.global_position = views[i][0]

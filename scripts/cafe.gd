@@ -67,6 +67,11 @@ var _dip := 0.0
 var bulbs: Array = []
 var _t := 0.0
 var _last_sec := -1
+var curtains: Array = []
+var tv_mat: StandardMaterial3D
+var tv_dots: Array = []
+var cat_body: Node3D
+var ac_led: StandardMaterial3D
 
 func _ready() -> void:
 	var env := Environment.new()
@@ -83,6 +88,7 @@ func _ready() -> void:
 	_table()
 	_bar()
 	_decor()
+	_props()
 	_lights()
 	_atmosphere()
 	_felt_logo()
@@ -100,6 +106,19 @@ func _process(delta: float) -> void:
 		spot.light_energy = (0.8 + sin(_t * 9.0) * 0.01 + sin(_t * 23.0) * 0.008) * (1.0 - _dip * 0.35)
 	if fan:
 		fan.rotation.y += delta * 1.6
+	for i in curtains.size():
+		curtains[i].scale.x = 1.0 + 0.05 * sin(_t * 0.7 + i * 2.1) + 0.015 * sin(_t * 1.9 + i)
+		curtains[i].rotation.z = 0.012 * sin(_t * 0.9 + i * 1.3)
+	if tv_mat:
+		tv_mat.emission_energy_multiplier = 1.1 + 0.12 * sin(_t * 31.0) + 0.06 * sin(_t * 7.3)
+		for i in tv_dots.size():
+			var d: Node3D = tv_dots[i]
+			d.position.z = 0.5 + sin(_t * (0.9 + 0.2 * i) + i * 1.7) * 0.26
+			d.position.y = 2.05 + cos(_t * (0.7 + 0.15 * i) + i) * 0.12
+	if cat_body:
+		cat_body.scale = Vector3(1.0, 1.0 + 0.045 * sin(_t * 1.7), 1.0 + 0.02 * sin(_t * 1.7))
+	if ac_led:
+		ac_led.emission_energy_multiplier = 1.5 if fmod(_t, 3.0) < 2.5 else 0.2
 	for i in bulbs.size():
 		bulbs[i].emission_energy_multiplier = 1.7 + 0.5 * sin(_t * 1.8 + i * 1.7)
 	var now := Time.get_time_dict_from_system()
@@ -290,8 +309,8 @@ func _decor() -> void:
 	for y in [wy - 0.4, wy, wy + 0.4]:
 		box(Vector3(0.94, 0.035, 0.03), Vector3(-1.0, y, BACK_Z + 0.03), dark)
 	var cloth := _plain(Color(0.35, 0.07, 0.08), 1.0)
-	box(Vector3(0.26, 1.0, 0.05), Vector3(-1.62, wy - 0.05, BACK_Z + 0.07), cloth)
-	box(Vector3(0.26, 1.0, 0.05), Vector3(-0.38, wy - 0.05, BACK_Z + 0.07), cloth)
+	curtains.append(box(Vector3(0.26, 1.0, 0.05), Vector3(-1.62, wy - 0.05, BACK_Z + 0.07), cloth))
+	curtains.append(box(Vector3(0.26, 1.0, 0.05), Vector3(-0.38, wy - 0.05, BACK_Z + 0.07), cloth))
 	box(Vector3(1.3, 0.03, 0.03), Vector3(-1.0, wy + 0.5, BACK_Z + 0.08), dark)
 	# framed posters
 	_poster(POSTERS[0], Vector3(-2.31, 1.6, -2.6), PI / 2)
@@ -1128,3 +1147,210 @@ func sip(seat: int, all := false) -> bool:
 	await p.hand_release()
 	sipping[seat] = false
 	return true
+
+# ------------------------------------------------------------------ props
+
+func _glow(c: Color, e := 1.5) -> StandardMaterial3D:
+	var m := _plain(c, 0.4)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
+	return m
+
+func _sb(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	var b := box(size, pos, mat)
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return b
+
+func _sc(r: float, h: float, pos: Vector3, mat: Material, r2 := -1.0) -> MeshInstance3D:
+	var c := cylinder(r, r if r2 < 0.0 else r2, h, pos, mat)
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return c
+
+func _props() -> void:
+	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
+	var wood := _wood(Color(0.07, 0.04, 0.025), Color(0.2, 0.12, 0.065), 0.45)
+	var brass := _plain(Color(0.78, 0.6, 0.25), 0.35, 0.6)
+	var chrome := _plain(Color(0.78, 0.8, 0.82), 0.3, 0.5)
+	var white := _plain(Color(0.9, 0.9, 0.86), 0.5)
+	# skirting boards and crown moulding
+	var trim := _wood(Color(0.04, 0.02, 0.01), Color(0.12, 0.06, 0.03), 0.5)
+	_sb(Vector3(4.7, 0.11, 0.025), Vector3(0, 0.055, BACK_Z + 0.013), trim)
+	_sb(Vector3(0.025, 0.11, 5.6), Vector3(2.34, 0.055, -0.4), trim)
+	_sb(Vector3(0.025, 0.11, 1.3), Vector3(-2.34, 0.055, -2.6), trim)
+	_sb(Vector3(0.025, 0.11, 3.3), Vector3(-2.34, 0.055, 0.75), trim)
+	_sb(Vector3(4.7, 0.08, 0.06), Vector3(0, 2.96, BACK_Z + 0.03), trim)
+	_sb(Vector3(0.06, 0.08, 5.6), Vector3(2.32, 2.96, -0.4), trim)
+	_sb(Vector3(0.06, 0.08, 5.6), Vector3(-2.32, 2.96, -0.4), trim)
+	# ceiling beams
+	for z in [-2.9, -0.5, 1.4]:
+		_sb(Vector3(4.7, 0.13, 0.12), Vector3(0, 2.93, z), dark)
+	# doormat
+	_sb(Vector3(0.62, 0.018, 0.9), Vector3(-1.9, 0.009, -1.4), _plain(Color(0.09, 0.07, 0.05), 1.0))
+	_sb(Vector3(0.5, 0.019, 0.04), Vector3(-1.9, 0.0095, -1.4), _plain(Color(0.45, 0.12, 0.08), 1.0))
+	# Libyan flag on the left wall (red, black, green; white crescent and star)
+	_sc(0.012, 1.0, Vector3(-2.335, 2.2, 0.8), brass).rotation.x = PI / 2
+	_sb(Vector3(0.012, 0.12, 0.9), Vector3(-2.338, 2.12, 0.8), _plain(Color(0.75, 0.08, 0.1), 1.0))
+	_sb(Vector3(0.012, 0.24, 0.9), Vector3(-2.338, 1.94, 0.8), _plain(Color(0.03, 0.03, 0.03), 1.0))
+	_sb(Vector3(0.012, 0.12, 0.9), Vector3(-2.338, 1.76, 0.8), _plain(Color(0.05, 0.45, 0.18), 1.0))
+	var cres := _sc(0.07, 0.006, Vector3(-2.331, 1.94, 0.79), white)
+	cres.rotation.z = PI / 2
+	var cut := _sc(0.058, 0.007, Vector3(-2.329, 1.94, 0.815), _plain(Color(0.03, 0.03, 0.03), 1.0))
+	cut.rotation.z = PI / 2
+	sphere(0.018, Vector3(-2.328, 1.94, 0.86), white).scale = Vector3(0.3, 1.0, 1.0)
+	# calligraphy frame
+	_sb(Vector3(0.03, 0.36, 0.52), Vector3(-2.33, 1.75, -0.3), brass)
+	_sb(Vector3(0.02, 0.3, 0.46), Vector3(-2.318, 1.75, -0.3), _plain(Color(0.04, 0.12, 0.09), 0.8))
+	var cal := _sign("ما شاء الله", Vector3(-2.305, 1.75, -0.3), PI / 2, 46, Color(0.95, 0.8, 0.4))
+	cal.outline_size = 2
+	# light switch and socket near the door
+	_sb(Vector3(0.012, 0.08, 0.08), Vector3(-2.345, 1.25, -0.72), white)
+	_sb(Vector3(0.01, 0.03, 0.02), Vector3(-2.34, 1.25, -0.72), _plain(Color(0.7, 0.7, 0.66), 0.4))
+	_sb(Vector3(0.012, 0.08, 0.08), Vector3(-2.345, 0.4, 0.45), white)
+	# TV on the right wall showing a football match
+	var tvx := 2.3
+	_sb(Vector3(0.05, 0.52, 0.88), Vector3(tvx, 2.05, 0.5), _plain(Color(0.03, 0.03, 0.035), 0.4))
+	_sb(Vector3(0.12, 0.06, 0.12), Vector3(tvx + 0.04, 2.05, 0.5), _plain(Color(0.12, 0.12, 0.13), 0.6, 0.5))
+	tv_mat = _plain(Color(0.1, 0.45, 0.18), 0.3)
+	tv_mat.emission_enabled = true
+	tv_mat.emission = Color(0.12, 0.5, 0.2)
+	_sb(Vector3(0.006, 0.46, 0.8), Vector3(tvx - 0.028, 2.05, 0.5), tv_mat)
+	var line := _plain(Color(0.9, 0.95, 0.9), 0.5)
+	line.emission_enabled = true
+	line.emission = Color(0.8, 0.9, 0.8)
+	_sb(Vector3(0.007, 0.44, 0.012), Vector3(tvx - 0.029, 2.05, 0.5), line)
+	_sb(Vector3(0.007, 0.012, 0.78), Vector3(tvx - 0.029, 2.27, 0.5), line)
+	_sb(Vector3(0.007, 0.012, 0.78), Vector3(tvx - 0.029, 1.83, 0.5), line)
+	for i in 3:
+		var dot := sphere(0.016 if i == 2 else 0.022, Vector3(tvx - 0.033, 2.05, 0.5), _glow([Color(0.9, 0.15, 0.1), Color(0.95, 0.95, 0.95), Color(1, 1, 0.8)][i], 1.0))
+		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tv_dots.append(dot)
+	_sb(Vector3(0.007, 0.05, 0.22), Vector3(tvx - 0.029, 2.2, 0.5), _plain(Color(0.02, 0.02, 0.02), 0.5))
+	# wall air-conditioner with a standby light
+	_sb(Vector3(0.24, 0.28, 0.92), Vector3(2.22, 2.62, -0.75), _plain(Color(0.88, 0.88, 0.84), 0.45))
+	_sb(Vector3(0.2, 0.03, 0.86), Vector3(2.19, 2.5, -0.75), _plain(Color(0.7, 0.7, 0.68), 0.5))
+	ac_led = _glow(Color(0.2, 1.0, 0.3), 1.5)
+	sphere(0.008, Vector3(2.09, 2.66, -0.4), ac_led)
+	_sc(0.014, 1.0, Vector3(2.3, 2.0, -1.2), _plain(Color(0.8, 0.8, 0.78), 0.5))
+	# fire extinguisher
+	_sc(0.065, 0.42, Vector3(2.26, 0.46, -1.0), _plain(Color(0.75, 0.05, 0.04), 0.4, 0.3))
+	_sc(0.02, 0.1, Vector3(2.26, 0.72, -1.0), _plain(Color(0.05, 0.05, 0.05), 0.5))
+	_sb(Vector3(0.03, 0.04, 0.12), Vector3(2.26, 0.78, -1.0), _plain(Color(0.05, 0.05, 0.05), 0.5))
+	_sb(Vector3(0.03, 0.04, 0.16), Vector3(2.32, 0.55, -1.0), chrome)
+	# drinks fridge and water cooler (behind the player, still seen from the side)
+	var fz := 1.75
+	_sb(Vector3(0.62, 1.75, 0.7), Vector3(2.03, 0.875, fz), _plain(Color(0.09, 0.09, 0.1), 0.5))
+	_sb(Vector3(0.01, 1.5, 0.6), Vector3(1.715, 0.9, fz), _glow(Color(0.7, 0.85, 1.0, 0.5), 0.35))
+	var cols := [Color(0.8, 0.1, 0.08), Color(0.9, 0.55, 0.05), Color(0.1, 0.5, 0.15), Color(0.95, 0.95, 0.9), Color(0.1, 0.25, 0.7)]
+	for r in 4:
+		_sb(Vector3(0.4, 0.012, 0.58), Vector3(1.86, 0.35 + r * 0.38, fz), chrome)
+		for c in 5:
+			_sc(0.026, 0.2, Vector3(1.76, 0.46 + r * 0.38, fz - 0.22 + c * 0.11), _plain(cols[(r + c) % 5], 0.2))
+	_sb(Vector3(0.03, 1.0, 0.03), Vector3(1.7, 0.95, fz + 0.28), chrome)
+	_sb(Vector3(0.64, 0.14, 0.72), Vector3(2.02, 1.8, fz), _glow(Color(0.85, 0.1, 0.08), 0.9))
+	_sign("بارد", Vector3(1.695, 1.8, fz), -PI / 2, 40, Color(1, 1, 1))
+	var wc := Vector3(-2.18, 0, 1.9)
+	_sb(Vector3(0.34, 0.95, 0.34), wc + Vector3(0, 0.475, 0), white)
+	_sc(0.13, 0.4, wc + Vector3(0, 1.15, 0), _glass(Color(0.3, 0.55, 0.9, 0.55)))
+	_sb(Vector3(0.05, 0.05, 0.05), wc + Vector3(0.18, 0.8, 0.05), _plain(Color(0.15, 0.3, 0.75), 0.4))
+	_sb(Vector3(0.05, 0.05, 0.05), wc + Vector3(0.18, 0.8, -0.05), _plain(Color(0.75, 0.15, 0.1), 0.4))
+	# wall sconces
+	var shade := _glow(Color(1.0, 0.78, 0.45), 1.3)
+	for sp in [Vector3(-2.3, 2.1, 0.0), Vector3(-2.3, 2.1, 1.6), Vector3(2.3, 2.1, 1.1)]:
+		var sx := 1.0 if sp.x < 0.0 else -1.0
+		_sb(Vector3(0.05, 0.1, 0.05), sp, brass)
+		var sh := _sc(0.045, 0.14, sp + Vector3(sx * 0.07, 0.04, 0), shade, 0.07)
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bulbs.append(shade)
+	# sideboard under the bottle shelf: dallah, dates, jars, lamp
+	box(Vector3(1.5, 0.8, 0.4), Vector3(-1.0, 0.4, -3.05), wood)
+	box(Vector3(1.56, 0.03, 0.44), Vector3(-1.0, 0.815, -3.05), _wood(Color(0.16, 0.09, 0.045), Color(0.34, 0.2, 0.1), 0.3))
+	for i in 3:
+		_sb(Vector3(0.44, 0.66, 0.02), Vector3(-1.5 + i * 0.5, 0.4, -2.845), dark)
+		sphere(0.014, Vector3(-1.38 + i * 0.5, 0.42, -2.83), brass)
+	var dx := -1.5
+	_sc(0.045, 0.2, Vector3(dx, 0.93, -3.05), brass, 0.075)
+	_sc(0.03, 0.05, Vector3(dx, 1.06, -3.05), brass, 0.045)
+	_sc(0.012, 0.1, Vector3(dx + 0.09, 0.95, -3.05), brass).rotation.z = -0.8
+	var hd := _sc(0.006, 0.13, Vector3(dx - 0.08, 0.96, -3.05), brass)
+	hd.rotation.z = 0.5
+	_sc(0.1, 0.02, Vector3(-1.1, 0.835, -3.0), _plain(Color(0.85, 0.8, 0.7), 0.4))
+	for i in 7:
+		var a := TAU * i / 7.0
+		sphere(0.017, Vector3(-1.1 + cos(a) * 0.05, 0.858, -3.0 + sin(a) * 0.05), _plain(Color(0.28, 0.12, 0.05), 0.5))
+	for i in 3:
+		_sc(0.055, 0.15, Vector3(-0.75 + i * 0.13, 0.9, -3.08), _glass(Color(0.85, 0.85, 0.8, 0.35)))
+		_sc(0.05, 0.1, Vector3(-0.75 + i * 0.13, 0.875, -3.08), _plain([Color(0.55, 0.3, 0.1), Color(0.8, 0.7, 0.2), Color(0.5, 0.1, 0.1)][i], 0.6))
+	_sc(0.07, 0.015, Vector3(-0.6, 0.83, -2.95), white)
+	var lamp_m := _glow(Color(1.0, 0.8, 0.5), 1.4)
+	_sc(0.045, 0.03, Vector3(-1.9, 0.84, -3.05), brass)
+	_sc(0.012, 0.18, Vector3(-1.9, 0.94, -3.05), brass)
+	_sc(0.07, 0.12, Vector3(-1.9, 1.07, -3.05), lamp_m, 0.12)
+	bulbs.append(lamp_m)
+	# cake stand with a dome on the counter
+	_sc(0.1, 0.012, Vector3(1.22, 1.07, -2.2), white)
+	_sc(0.012, 0.04, Vector3(1.22, 1.055, -2.2), white)
+	for i in 4:
+		var pa := TAU * i / 4.0
+		var pm := sphere(0.03, Vector3(1.22 + cos(pa) * 0.045, 1.09, -2.2 + sin(pa) * 0.045), _plain([Color(0.62, 0.4, 0.16), Color(0.5, 0.3, 0.1)][i % 2], 0.7))
+		pm.scale = Vector3(1.0, 0.55, 1.0)
+	var dome := sphere(0.11, Vector3(1.22, 1.12, -2.2), _glass(Color(0.85, 0.9, 0.95, 0.22)))
+	dome.scale = Vector3(1.0, 0.85, 1.0)
+	# tip jar, menu stand, bell
+	_sc(0.04, 0.09, Vector3(2.02, 1.095, -1.98), _glass(Color(0.85, 0.9, 0.9, 0.4)))
+	_sc(0.03, 0.01, Vector3(2.02, 1.07, -1.98), brass)
+	_sc(0.035, 0.03, Vector3(0.78, 1.07, -1.98), brass, 0.05)
+	_sb(Vector3(0.11, 0.15, 0.01), Vector3(1.6, 1.12, -1.98), _plain(Color(0.9, 0.85, 0.7), 0.6)).rotation.x = -0.25
+	# pendant lamp over the regulars' table
+	_sc(0.004, 0.75, Vector3(-1.3, 2.55, -2.3), _plain(Color(0.03, 0.03, 0.03), 0.8))
+	_sc(0.04, 0.1, Vector3(-1.3, 2.12, -2.3), brass, 0.16)
+	var pb := _glow(Color(1.0, 0.82, 0.5), 1.8)
+	sphere(0.04, Vector3(-1.3, 2.08, -2.3), pb)
+	bulbs.append(pb)
+	# the regulars' table: newspaper, prayer beads, sugar bowl, cigarettes
+	var tt := 0.762
+	var paper := _sb(Vector3(0.3, 0.003, 0.22), Vector3(-1.3, tt + 0.002, -2.46), _plain(Color(0.78, 0.74, 0.64), 0.9))
+	paper.rotation.y = 0.35
+	var hl := _sign("الأخبار", Vector3(-1.3, tt + 0.006, -2.46), 0.35, 18, Color(0.1, 0.1, 0.1))
+	hl.rotation.x = -PI / 2
+	hl.rotation.y = 0.35
+	hl.outline_size = 0
+	var bead := _plain(Color(0.55, 0.28, 0.08), 0.25, 0.1)
+	for i in 33:
+		var ba := TAU * i / 33.0
+		sphere(0.0075, Vector3(-1.5 + cos(ba) * 0.05, tt + 0.008, -2.18 + sin(ba) * 0.035), bead).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sc(0.004, 0.05, Vector3(-1.5, tt + 0.008, -2.13), _plain(Color(0.6, 0.12, 0.1), 0.9)).rotation.x = PI / 2
+	_sc(0.035, 0.04, Vector3(-1.12, tt + 0.02, -2.42), _plain(Color(0.9, 0.9, 0.88), 0.3))
+	_sc(0.036, 0.012, Vector3(-1.12, tt + 0.046, -2.42), _plain(Color(0.9, 0.9, 0.88), 0.3))
+	_sb(Vector3(0.055, 0.02, 0.085), Vector3(-1.05, tt + 0.011, -2.14), _plain(Color(0.7, 0.15, 0.1), 0.6)).rotation.y = 0.5
+	_sb(Vector3(0.04, 0.012, 0.015), Vector3(-1.2, tt + 0.007, -2.2), _plain(Color(0.1, 0.5, 0.7), 0.3)).rotation.y = 0.2
+	_steam(Vector3(-1.1, 0.83, -2.2), 0.45, 5)
+	_steam(Vector3(-1.5, 0.83, -2.4), 0.45, 5)
+	# the cafe cat, asleep on the floor
+	cat_body = Node3D.new()
+	cat_body.position = Vector3(-0.45, 0.0, -2.95)
+	cat_body.rotation.y = 0.6
+	add_child(cat_body)
+	var fur := _plain(Color(0.55, 0.32, 0.14), 1.0)
+	var fur2 := _plain(Color(0.88, 0.8, 0.65), 1.0)
+	var cb := sphere(0.14, Vector3(0, 0.1, 0), fur)
+	cb.scale = Vector3(1.0, 0.75, 0.8)
+	cb.reparent(cat_body, false)
+	var ch := sphere(0.075, Vector3(0.15, 0.07, 0.05), fur)
+	ch.reparent(cat_body, false)
+	for ez in [-0.035, 0.035]:
+		var ear := MeshInstance3D.new()
+		var em := CylinderMesh.new()
+		em.top_radius = 0.0
+		em.bottom_radius = 0.025
+		em.height = 0.04
+		ear.mesh = em
+		ear.material_override = fur
+		ear.position = Vector3(0.14, 0.14, 0.05 + ez)
+		cat_body.add_child(ear)
+	var tail := sphere(0.04, Vector3(-0.1, 0.05, 0.12), fur2)
+	tail.scale = Vector3(2.4, 0.7, 0.8)
+	tail.rotation.y = -0.6
+	tail.reparent(cat_body, false)
+	var paw := sphere(0.03, Vector3(0.2, 0.03, 0.0), fur2)
+	paw.reparent(cat_body, false)
