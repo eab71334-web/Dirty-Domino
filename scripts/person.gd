@@ -1034,10 +1034,15 @@ func _setup_mocap() -> void:
 		var a := lib.get_animation(n)
 		for i in a.get_track_count():
 			if a.track_get_type(i) == Animation.TYPE_POSITION_3D and a.track_get_key_count(i) > 0:
-				var first: Vector3 = a.track_get_key_value(i, 0)
+				var bi := skel.find_bone(String(a.track_get_path(i).get_subname(0)))
+				var base := skel.get_bone_rest(bi).origin if bi >= 0 else Vector3.ZERO
+				var mean := 0.0
+				for k in a.track_get_key_count(i):
+					mean += (a.track_get_key_value(i, k) as Vector3).y
+				mean /= a.track_get_key_count(i)
 				for k in a.track_get_key_count(i):
 					var v: Vector3 = a.track_get_key_value(i, k)
-					a.track_set_key_value(i, k, Vector3(first.x, v.y, first.z))
+					a.track_set_key_value(i, k, Vector3(base.x, base.y + (v.y - mean), base.z))
 
 func _mc_pose(anim: String, t: float) -> void:
 	if _mc == null:
