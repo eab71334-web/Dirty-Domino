@@ -809,6 +809,14 @@ func _place(world: Vector3, drop: float) -> void:
 ## Leg, arm and body swing for one frame of the walk cycle. Returns how far
 ## the hips sink as the legs spread.
 func _walk() -> float:
+	if _mc != null:
+		_mc_pose("walk_normal", _mc_t0 + fposmod(_phase / TAU, 1.0) * _mc_len)
+		if carrying:
+			for s in ["L", "R"]:
+				var side := 1.0 if s == "L" else -1.0
+				_reach(s, to_local(_tray_pt(s)), to_local(model.global_transform * Vector3(side * 0.35, -1.0, -0.45)))
+		_sway = Vector3.ZERO
+		return 0.0
 	var spread := 0.0
 	for s in ["L", "R"]:
 		var side := 1.0 if s == "L" else -1.0
@@ -865,7 +873,7 @@ func _walk_pts(pts: Array, mine: int) -> bool:
 			_spd_prev = _spd
 			_yaw_prev = model.rotation.y
 			wp += flat.normalized() * step
-			_phase += step * PI / STRIDE
+			_phase += step * TAU / (_mc_dist if _mc != null else 2.0 * STRIDE)
 			var n := int(floorf(_phase / PI))
 			if n != _last_step:
 				_last_step = n
@@ -969,7 +977,78 @@ func put_tray(on: bool) -> void:
 	if tray:
 		tray.visible = on
 
+# ---- motion capture (Sabak's BVH library, retargeted onto this rig and exported to assets/anims.glb)
+var _mc: AnimationPlayer
+var _mc_t0 := 1.0
+var _mc_len := 1.0         # length of one walk cycle in the clip (seconds)
+var _mc_dist := 1.4        # metres travelled in that cycle
+var _mc_idle := "standing_still"
+
+func _setup_mocap() -> void:
+	var packed = load("res://assets/anims.glb")
+	if packed == null:
+		return
+	var src: Node = packed.instantiate()
+	var players := src.find_children("*", "AnimationPlayer", true, false)
+	if players.is_empty():
+		src.free()
+		return
+	var lib := AnimationLibrary.new()
+	for n in (players[0] as AnimationPlayer).get_animation_list():
+		lib.add_animation(n, (players[0] as AnimationPlayer).get_animation(n).duplicate())
+	src.free()
+	_mc = AnimationPlayer.new()
+	add_child(_mc)
+	_mc.root_node = _mc.get_path_to(model)
+	_mc.add_animation_library("", lib)
+	_mc.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	# one clean gait cycle from the middle of the walk: the first moment the pose repeats
+	var w := lib.get_animation("walk_normal")
+	var rots: Array[int] = []
+	for i in w.get_track_count():
+		if w.track_get_type(i) == Animation.TYPE_ROTATION_3D:
+			rots.append(i)
+	var root_i := w.find_track(NodePath("Skeleton3D:root"), Animation.TYPE_POSITION_3D)
+	var best := 1e9
+	_mc_t0 = 1.0
+	for t0 in [1.0, 1.5, 2.0]:
+		for k in range(24, 60):
+			var t1: float = t0 + k / 30.0
+			if t1 > w.length - 0.3:
+				break
+			var d := 0.0
+			for i in rots:
+				var a: Quaternion = w.rotation_track_interpolate(i, t0)
+				var b: Quaternion = w.rotation_track_interpolate(i, t1)
+				d += 1.0 - absf(a.dot(b))
+			if d < best:
+				best = d
+				_mc_t0 = t0
+				_mc_len = t1 - t0
+	if root_i >= 0:
+		var p0: Vector3 = w.position_track_interpolate(root_i, _mc_t0)
+		var p1: Vector3 = w.position_track_interpolate(root_i, _mc_t0 + _mc_len)
+		_mc_dist = maxf(0.6, Vector2(p1.x - p0.x, p1.z - p0.z).length())
+	# we move the body ourselves: keep only the up-and-down of the hips
+	for n in lib.get_animation_list():
+		var a := lib.get_animation(n)
+		for i in a.get_track_count():
+			if a.track_get_type(i) == Animation.TYPE_POSITION_3D and a.track_get_key_count(i) > 0:
+				var first: Vector3 = a.track_get_key_value(i, 0)
+				for k in a.track_get_key_count(i):
+					var v: Vector3 = a.track_get_key_value(i, k)
+					a.track_set_key_value(i, k, Vector3(first.x, v.y, first.z))
+
+func _mc_pose(anim: String, t: float) -> void:
+	if _mc == null:
+		return
+	if _mc.current_animation != anim:
+		_mc.play(anim)
+		_mc.pause()
+	_mc.seek(t, true)
+
 func _ready_standing() -> void:
+	_setup_mocap()
 	_sit = _stand
 	_sit_off = model.position
 	head = _bone("head")
@@ -1058,6 +1137,11 @@ func _idle_bar() -> void:
 		_idle_i = randi() % IDLE_ORDER.size()
 		_idle_dur = randf_range(6.0, 9.0)
 	_idle_last = clock
+	if _mc != null:
+		# ping-pong through the mocap breathing/weight-shift so it never jumps at the seam
+		var ln := _mc.get_animation(_mc_idle).length - 0.2
+		var ph := fposmod(clock * 0.9, ln * 2.0)
+		_mc_pose(_mc_idle, 0.1 + (ph if ph < ln else 2.0 * ln - ph))
 	_idle_t += dt
 	if _idle_t > _idle_dur:
 		_idle_t = 0.0

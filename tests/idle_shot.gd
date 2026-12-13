@@ -29,12 +29,12 @@ func _ready() -> void:
 		await _snap("idle_%d" % i)
 	main.cafe.serve(1, "coffee")
 	var end := Vector3(1.09, 0, -0.6)
-	for i in 4:
-		await get_tree().create_timer(2.2).timeout
+	for i in 8:
+		await get_tree().create_timer(0.5).timeout
 		cam.current = true
 		var wp: Vector3 = q.model.global_position
 		var dir := (Vector3(0, 0, 0) - wp).normalized()
-		cam.global_position = wp + dir * 1.6 + dir.cross(Vector3.UP) * 0.7 + Vector3(0, 1.3, 0)
+		cam.global_position = wp + dir * 1.9 + dir.cross(Vector3.UP) * 1.2 + Vector3(0, 1.1, 0)
 		cam.look_at(wp + Vector3(0, 0.95, 0), Vector3.UP)
 		await _snap("walk_%d" % i)
 	get_tree().quit()
