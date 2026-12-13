@@ -109,6 +109,7 @@ func setup(scene: PackedScene, cap: Color) -> void:
 
 func _ready() -> void:
 	_dress()
+	_mend_clothes()
 	_find_faces()
 	_blink_in = randf_range(1.0, 5.0)
 	_glance_in = randf_range(2.0, 7.0)
@@ -611,11 +612,124 @@ static func fabric_tex(id: String, kind: String) -> Texture2D:
 		_fab_cache[key] = load("res://assets/fabric/%s_%s.jpg" % [id, kind])
 	return _fab_cache[key]
 
+## The generator cuts sleeves and shirt hems raggedly. Hem the sleeves with a
+## cuff and close the waist with a band, sized from the actual mesh.
+func _mend_clothes() -> void:
+	var shirt: MeshInstance3D = null
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh.get_surface_count() >= 3 and mi.mesh.get_surface_count() < 30:
+			shirt = mi
+			break
+	if shirt == null:
+		return
+	var to_skel := skel.global_transform.affine_inverse() * shirt.global_transform
+	var sv: PackedVector3Array = shirt.mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+	var tv: PackedVector3Array = shirt.mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX]
+	var shirt_mat := shirt.get_surface_override_material(1)
+	var trou_mat := shirt.get_surface_override_material(2)
+	# sleeve cuffs
+	for s in ["L", "R"]:
+		var ia := _bone("upperarm01" + s)
+		var ib := _bone("lowerarm01" + s)
+		if ia < 0 or ib < 0:
+			continue
+		var a := skel.get_bone_global_rest(ia).origin
+		var ax := skel.get_bone_global_rest(ib).origin - a
+		var len := ax.length()
+		ax /= len
+		var tmax := -1.0
+		for v in sv:
+			var p := to_skel * v
+			var r := p - a
+			var t := r.dot(ax)
+			if t > 0.03 and t < len * 1.05 and (r - ax * t).length() < 0.1:
+				tmax = maxf(tmax, t)
+		if tmax < 0.0:
+			continue
+		var rs := 0.0
+		var n := 0
+		for v in sv:
+			var r := (to_skel * v) - a
+			var t := r.dot(ax)
+			if t > tmax - 0.04:
+				rs += (r - ax * t).length()
+				n += 1
+		var rad := (rs / maxi(n, 1)) + 0.004
+		var rest := skel.get_bone_global_rest(ia)
+		var cuff := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = rad
+		cm.bottom_radius = rad
+		cm.height = 0.05
+		cm.radial_segments = 20
+		cm.rings = 1
+		cuff.mesh = cm
+		cuff.material_override = shirt_mat
+		var local := rest.affine_inverse()
+		var up := (local.basis * ax).normalized()
+		var q := Quaternion(Vector3.UP, up)
+		cuff.transform = Transform3D(Basis(q), local * (a + ax * (tmax - 0.015)))
+		var att := BoneAttachment3D.new()
+		att.bone_name = skel.get_bone_name(ia)
+		skel.add_child(att)
+		att.add_child(cuff)
+	# waist band over the ragged hem
+	var top := -9.0
+	for v in tv:
+		top = maxf(top, (to_skel * v).y)
+	var mn := Vector3(9, 9, 9)
+	var mx := Vector3(-9, -9, -9)
+	for v in tv:
+		var p := to_skel * v
+		if p.y > top - 0.06:
+			mn = mn.min(p)
+			mx = mx.max(p)
+	var ib2 := _bone("spine01")
+	if ib2 < 0:
+		ib2 = _bone("root")
+	if ib2 < 0:
+		return
+	var centre := (mn + mx) * 0.5
+	var rest2 := skel.get_bone_global_rest(ib2)
+	var ring := MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.5
+	rm.bottom_radius = 0.5
+	rm.height = 0.075
+	rm.radial_segments = 28
+	rm.rings = 1
+	ring.mesh = rm
+	ring.material_override = trou_mat
+	var rx := (mx.x - mn.x) * 0.5 + 0.006
+	var rz := (mx.z - mn.z) * 0.5 + 0.006
+	var loc := rest2.affine_inverse()
+	ring.transform = Transform3D(loc.basis * Basis.from_scale(Vector3(rx * 2.0, 1.0, rz * 2.0)), loc * Vector3(centre.x, top - 0.01, centre.z))
+	var belt := MeshInstance3D.new()
+	var bm := CylinderMesh.new()
+	bm.top_radius = 0.5
+	bm.bottom_radius = 0.5
+	bm.height = 0.032
+	bm.radial_segments = 28
+	bm.rings = 1
+	belt.mesh = bm
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.09, 0.05, 0.03)
+	bmat.roughness = 0.5
+	belt.material_override = bmat
+	belt.transform = Transform3D(loc.basis * Basis.from_scale(Vector3((rx + 0.006) * 2.0, 1.0, (rz + 0.006) * 2.0)), loc * Vector3(centre.x, top - 0.012, centre.z))
+	var att2 := BoneAttachment3D.new()
+	att2.bone_name = skel.get_bone_name(ib2)
+	skel.add_child(att2)
+	att2.add_child(ring)
+	att2.add_child(belt)
+
 func _dress() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		for i in mini(mi.mesh.get_surface_count(), 4):
+		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if src == null:
+				continue
+			if i >= 4 and i != hide_surface:
 				continue
 			var m := src.duplicate() as BaseMaterial3D
 			var is_skin := i == 0
@@ -790,6 +904,12 @@ func _tray_pt(s: String) -> Vector3:
 
 ## Both hands on the tray; the right one may be sent to `r_world` instead.
 func hold_tray(r_world := Vector3.INF) -> void:
+	# left palm open and slightly cupped, right fingers hooked over the rim
+	# (or pinched when it is carrying a saucer or cup)
+	_gon["L"] = true
+	_curl_goal["L"] = [0.1, 0.14, 0.14, 0.12, 0.1]
+	_gon["R"] = true
+	_curl_goal["R"] = [0.3, 0.5, 0.5, 0.45, 0.35] if r_world == Vector3.INF else [0.5, 0.62, 0.55, 0.45, 0.4]
 	for s in ["L", "R"]:
 		var side := 1.0 if s == "L" else -1.0
 		var w := _tray_pt(s)
@@ -834,6 +954,9 @@ func _tray_step(dt: float, accel: float, yawrate: float) -> void:
 
 func put_tray(on: bool) -> void:
 	carrying = on
+	if not on:
+		_gon["L"] = false
+		_gon["R"] = false
 	if tray:
 		tray.visible = on
 

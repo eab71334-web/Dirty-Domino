@@ -151,11 +151,11 @@ func _build_ui() -> void:
 	cheat_box.offset_bottom = -16
 	root.add_child(cheat_box)
 	_button(cheat_box, "خبّي حجرة", _toggle_hide).custom_minimum_size = Vector2(170, 70)
-	_button(cheat_box, "اتّهم!", _toggle_accuse).custom_minimum_size = Vector2(130, 70)
-	_button(cheat_box, "☕ اطلب", _toggle_menu).custom_minimum_size = Vector2(150, 70)
+	_button(cheat_box, "اتّهم!", _toggle_accuse, "red").custom_minimum_size = Vector2(130, 70)
+	_button(cheat_box, "☕ اطلب", _toggle_menu, "green").custom_minimum_size = Vector2(150, 70)
 	var drink_btn := Button.new()
 	drink_btn.text = "🥤 اشرب"
-	drink_btn.add_theme_font_size_override("font_size", 24)
+	UIStyle.skin(drink_btn, "green", 24)
 	drink_btn.custom_minimum_size = Vector2(150, 70)
 	drink_btn.button_down.connect(_drink_down)
 	drink_btn.button_up.connect(_drink_up)
@@ -180,7 +180,7 @@ func _build_ui() -> void:
 	for p in [3, 2, 1]:
 		var b := _button(accuse_box, NAMES[p], accuse.bind(0, p))
 		b.name = "seat%d" % p
-	again = _button(root, "جولة جديدة", new_game)
+	again = _button(root, "جولة جديدة", new_game, "gold")
 	again.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	again.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	again.visible = false
@@ -196,9 +196,10 @@ func _label(parent: Control, preset: int, y: float) -> Label:
 	parent.add_child(l)
 	return l
 
-func _button(parent: Control, text: String, action: Callable) -> Button:
+func _button(parent: Control, text: String, action: Callable, kind := "wood") -> Button:
 	var b := Button.new()
 	b.text = text
+	UIStyle.skin(b, kind)
 	b.custom_minimum_size = Vector2(200, 80)
 	b.pressed.connect(action)
 	parent.add_child(b)
@@ -678,11 +679,11 @@ func _show_confirm(sides: Array) -> void:
 	for c in side_box.get_children():
 		c.queue_free()
 	if sides.size() == 2:
-		_button(side_box, "◄ يسار", func(): _human_play(selected, -1))
-		_button(side_box, "يمين ►", func(): _human_play(selected, 1))
+		_button(side_box, "◄ يسار", func(): _human_play(selected, -1), "gold")
+		_button(side_box, "يمين ►", func(): _human_play(selected, 1), "gold")
 	else:
 		var side: int = sides[0]
-		_button(side_box, "تأكيد ✓", func(): _human_play(selected, side))
+		_button(side_box, "تأكيد ✓", func(): _human_play(selected, side), "gold")
 	_button(side_box, "إلغاء", func():
 		selected = Vector2i(-1, -1)
 		side_box.visible = false
@@ -746,7 +747,7 @@ func _build_intro_ui() -> void:
 		box.add_child(l)
 	var skip := Button.new()
 	skip.text = "تخطّي ⏭"
-	skip.add_theme_font_size_override("font_size", 22)
+	UIStyle.skin(skip, "wood", 22)
 	skip.custom_minimum_size = Vector2(150, 54)
 	skip.pressed.connect(_skip_intro)
 	intro_root.add_child(skip)
