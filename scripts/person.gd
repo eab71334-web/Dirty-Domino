@@ -163,6 +163,8 @@ func _ready() -> void:
 func _wear_cap() -> void:
 	var top := -INF
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.mesh is ArrayMesh):
+			continue
 		var box := mi.get_aabb()
 		top = maxf(top, box.position.y + box.size.y)
 	var head_rest := skel.get_bone_global_rest(head)
@@ -270,6 +272,8 @@ func _process(delta: float) -> void:
 
 func _find_faces() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.mesh is ArrayMesh):
+			continue
 		if mi.mesh == null or mi.mesh.get_blend_shape_count() == 0:
 			continue
 		var d := {}
@@ -617,6 +621,8 @@ static func fabric_tex(id: String, kind: String) -> Texture2D:
 func _mend_clothes() -> void:
 	var shirt: MeshInstance3D = null
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.mesh is ArrayMesh):
+			continue
 		if mi.mesh.get_surface_count() >= 3 and mi.mesh.get_surface_count() < 30:
 			shirt = mi
 			break
@@ -725,6 +731,8 @@ func _mend_clothes() -> void:
 
 func _dress() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.mesh is ArrayMesh):
+			continue
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if src == null:
