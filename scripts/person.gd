@@ -783,8 +783,10 @@ func walk_route(pts: Array, yaw: float) -> bool:
 
 ## Where a hand rests under the tray (world position of the wrist).
 func _tray_pt(s: String) -> Vector3:
-	var side := 1.0 if s == "L" else -1.0
-	return tray.global_transform * Vector3(side * 0.1, -0.035, 0.0)
+	# left: the flat palm carries the tray from underneath, fingers spread
+	# right: fingertips steady the rim
+	var local := Vector3(0.0, -0.04, -0.085) if s == "L" else Vector3(-0.13, -0.02, -0.12)
+	return tray.global_transform * local
 
 ## Both hands on the tray; the right one may be sent to `r_world` instead.
 func hold_tray(r_world := Vector3.INF) -> void:
@@ -828,7 +830,7 @@ func _tray_step(dt: float, accel: float, yawrate: float) -> void:
 		_tt += _tv * h
 	_tt = _tt.clampf(-0.14, 0.14)
 	tray.rotation = Vector3(_tt.x, 0.0, _tt.y)
-	tray.position = Vector3(-_tt.y * 0.12, 1.1 + sin(2.0 * _phase) * 0.004 * sp, 0.23 + _tt.x * 0.1)
+	tray.position = Vector3(0.1 - _tt.y * 0.06, 1.3 + sin(2.0 * _phase) * 0.004 * sp, 0.26 + _tt.x * 0.05)
 
 func put_tray(on: bool) -> void:
 	carrying = on
@@ -855,7 +857,7 @@ func _ready_standing() -> void:
 
 func _make_tray() -> void:
 	tray = Node3D.new()
-	tray.position = Vector3(0, 1.1, 0.23)
+	tray.position = Vector3(0.1, 1.3, 0.26)
 	tray.visible = false
 	model.add_child(tray)
 	var disc := CylinderMesh.new()
