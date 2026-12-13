@@ -32,8 +32,9 @@ func _ready() -> void:
 	for i in 8:
 		await get_tree().create_timer(0.5).timeout
 		cam.current = true
-		cam.fov = 38
-		cam.global_position = Vector3(0.2, 1.7, 3.2)
-		cam.look_at(Vector3(0.2, 0.95, -0.8), Vector3.UP)
+		cam.fov = 32
+		var wp: Vector3 = q.model.global_position
+		cam.global_position = Vector3(2.0, 1.35, 1.2)
+		cam.look_at(wp + Vector3(0, 0.95, 0), Vector3.UP)
 		await _snap("walk_%d" % i)
 	get_tree().quit()
