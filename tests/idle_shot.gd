@@ -33,8 +33,8 @@ func _ready() -> void:
 		await get_tree().create_timer(0.5).timeout
 		cam.current = true
 		var wp: Vector3 = q.model.global_position
-		var dir := (Vector3(0, 0, 0) - wp).normalized()
-		cam.global_position = wp + dir * 1.9 + dir.cross(Vector3.UP) * 1.2 + Vector3(0, 1.1, 0)
+		var bs: Basis = q.model.global_transform.basis.orthonormalized()
+		cam.global_position = wp + bs.x * 2.4 + bs.z * 0.6 + Vector3(0, 1.2, 0)
 		cam.look_at(wp + Vector3(0, 0.95, 0), Vector3.UP)
 		await _snap("walk_%d" % i)
 	get_tree().quit()
