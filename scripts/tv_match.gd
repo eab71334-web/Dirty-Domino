@@ -209,40 +209,54 @@ func say(text: String) -> void:
 	ticker = text
 	_tick_t = 2.4
 
-func _team_badge(c: Vector2, col: Color, letter: String, r: float) -> void:
-	draw_circle(c, r, Color(1, 1, 1))
-	draw_circle(c, r - 2.0, col)
-	draw_string(FONT, c + Vector2(-r * 0.4, r * 0.38), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.1), Color.WHITE)
+## a small national flag (stand-in for the federation crests, which are not in the project)
+func _flag(at: Vector2, team: int) -> void:
+	var w := 24.0
+	var h := 16.0
+	var r := Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h))
+	if team == 0:   # Libya: red / black / green, white crescent and star
+		draw_rect(Rect2(r.position, Vector2(w, h * 0.25)), Color(0.9, 0.1, 0.12))
+		draw_rect(Rect2(r.position + Vector2(0, h * 0.25), Vector2(w, h * 0.5)), Color(0.04, 0.04, 0.04))
+		draw_rect(Rect2(r.position + Vector2(0, h * 0.75), Vector2(w, h * 0.25)), Color(0.0, 0.55, 0.22))
+		draw_circle(at + Vector2(-0.8, 0), 3.2, Color.WHITE)
+		draw_circle(at + Vector2(0.2, 0), 2.6, Color(0.04, 0.04, 0.04))
+		draw_circle(at + Vector2(3.0, 0), 1.0, Color.WHITE)
+	else:           # Egypt: red / white / black, gold emblem
+		draw_rect(Rect2(r.position, Vector2(w, h / 3.0)), Color(0.8, 0.07, 0.15))
+		draw_rect(Rect2(r.position + Vector2(0, h / 3.0), Vector2(w, h / 3.0)), Color.WHITE)
+		draw_rect(Rect2(r.position + Vector2(0, h * 2.0 / 3.0), Vector2(w, h / 3.0 + 0.5)), Color(0.04, 0.04, 0.04))
+		draw_circle(at, 2.4, Color(0.78, 0.6, 0.15))
+	draw_rect(r, Color(1, 1, 1, 0.9), false, 1.0)
 
 func _draw_hud() -> void:
-	# scoreboard: badge, name, score, name, badge
-	var by := 8.0
-	draw_rect(Rect2(10, by, 300, 38), Color(0.04, 0.04, 0.07, 0.93))
-	draw_rect(Rect2(10, by, 300, 3), Color(1.0, 0.72, 0.2))
-	_team_badge(Vector2(30, by + 22), Color(0.1, 0.75, 0.25), "أ", 11.0)
-	draw_string(FONT, Vector2(46, by + 29), "الأخضر", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-	draw_rect(Rect2(122, by + 6, 66, 28), Color(0.12, 0.12, 0.18))
-	draw_string(FONT, Vector2(122, by + 28), "%d - %d" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, 66, 24, Color(1, 0.9, 0.4))
-	draw_string(FONT, Vector2(196, by + 29), "الأحمر", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
-	_team_badge(Vector2(292, by + 22), Color(0.88, 0.12, 0.1), "ح", 11.0)
-	# clock and half
+	# one compact broadcast strip: flag, name, score, name, flag | clock
+	var x0 := 10.0
+	var y0 := 8.0
+	draw_rect(Rect2(x0, y0, 326, 28), Color(0.04, 0.04, 0.07, 0.94))
+	draw_rect(Rect2(x0, y0, 326, 2), Color(1.0, 0.72, 0.2))
+	_flag(Vector2(x0 + 18, y0 + 15), 0)
+	draw_string(FONT, Vector2(x0 + 34, y0 + 21), "ليبيا", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+	draw_rect(Rect2(x0 + 82, y0 + 4, 50, 22), Color(0.14, 0.14, 0.2))
+	draw_string(FONT, Vector2(x0 + 82, y0 + 21), "%d - %d" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_CENTER, 50, 17, Color(1, 0.9, 0.4))
+	draw_string(FONT, Vector2(x0 + 140, y0 + 21), "مصر", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+	_flag(Vector2(x0 + 192, y0 + 15), 1)
+	draw_rect(Rect2(x0 + 210, y0 + 4, 1, 22), Color(1, 1, 1, 0.25))
 	var m := int(clock / 60.0)
-	draw_rect(Rect2(W - 160, by, 150, 38), Color(0.04, 0.04, 0.07, 0.93))
-	draw_rect(Rect2(W - 160, by, 150, 3), Color(1.0, 0.72, 0.2))
-	draw_string(FONT, Vector2(W - 154, by + 28), "%02d:%02d" % [m, int(clock) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
-	draw_string(FONT, Vector2(W - 84, by + 25), "الشوط الأول" if m < 45 else "الشوط الثاني", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.8, 0.8, 0.85))
-	# bottom bar: LIVE on the left, sponsor in the middle
-	draw_rect(Rect2(0, H - 30, W, 30), Color(0.04, 0.04, 0.07, 0.94))
-	draw_rect(Rect2(0, H - 30, W, 2), Color(1.0, 0.72, 0.2))
-	draw_circle(Vector2(18, H - 14), 5.0, Color(1, 0.1, 0.1, 0.5 + 0.5 * sin(_t * 5.0)))
-	draw_string(FONT, Vector2(30, H - 8), "LIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
-	_sponsor(Vector2(W / 2 - 52, H - 14), 1.3)
-	# event ticker slides in above the bar
+	draw_string(FONT, Vector2(x0 + 218, y0 + 21), "%02d:%02d" % [m, int(clock) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+	draw_string(FONT, Vector2(x0 + 268, y0 + 20), "الشوط 1" if m < 45 else "الشوط 2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.78, 0.78, 0.84))
+	# bottom bar
+	draw_rect(Rect2(0, H - 22, W, 22), Color(0.04, 0.04, 0.07, 0.94))
+	draw_rect(Rect2(0, H - 22, W, 2), Color(1.0, 0.72, 0.2))
+	draw_circle(Vector2(16, H - 10), 4.0, Color(1, 0.1, 0.1, 0.5 + 0.5 * sin(_t * 5.0)))
+	draw_string(FONT, Vector2(26, H - 5), "LIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+	draw_string(FONT, Vector2(78, H - 6), "تصفيات كأس الأمم", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.8, 0.86))
+	_sponsor(Vector2(W / 2 + 30, H - 11), 1.0)
 	if _tick_t > 0.0:
 		var k := minf(_tick_t * 3.0, 1.0)
-		draw_rect(Rect2(10, H - 66 - (1.0 - k) * 20.0, 190, 28), Color(0.95, 0.75, 0.15, 0.95 * k))
-		draw_string(FONT, Vector2(18, H - 46 - (1.0 - k) * 20.0), ticker, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.08, 0.06, 0.04, k))
+		var ty := H - 52.0 - (1.0 - k) * 16.0
+		draw_rect(Rect2(10, ty, 150, 22), Color(0.95, 0.75, 0.15, 0.95 * k))
+		draw_string(FONT, Vector2(18, ty + 16), ticker, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.08, 0.06, 0.04, k))
 	if _flash > 0.0:
 		var k2 := minf(_flash / 3.2 * 3.0, 1.0)
-		draw_rect(Rect2(0, H / 2 - 40, W, 80), Color(0, 0, 0, 0.6 * k2))
-		draw_string(FONT, Vector2(0, H / 2 + 18), "جــــــوووول!", HORIZONTAL_ALIGNMENT_CENTER, W, 56, Color(1, 0.9, 0.2, k2))
+		draw_rect(Rect2(0, H / 2 - 34, W, 68), Color(0, 0, 0, 0.6 * k2))
+		draw_string(FONT, Vector2(0, H / 2 + 14), "جــــــوووول!", HORIZONTAL_ALIGNMENT_CENTER, W, 46, Color(1, 0.9, 0.2, k2))

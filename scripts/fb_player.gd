@@ -6,7 +6,8 @@ extends Node3D
 const MODELS := ["res://assets/people/fb_01.glb", "res://assets/people/fb_02.glb",
 	"res://assets/people/fb_04.glb", "res://assets/people/fb_06.glb"]
 const ANIMS := "res://assets/fb_anims.glb"
-const SKIN := [Color(0.86, 0.64, 0.5), Color(0.55, 0.36, 0.25), Color(0.76, 0.54, 0.4), Color(0.4, 0.26, 0.18)]
+const SKIN := [Color(1.1, 1.05, 1.0), Color(1.0, 1.0, 1.0), Color(1.1, 1.05, 1.0), Color(1.15, 1.1, 1.05)]
+const BASE_SKIN := [Color(0.8, 0.58, 0.45), Color(0.55, 0.36, 0.25), Color(0.76, 0.54, 0.4), Color(0.45, 0.3, 0.2)]
 static var _lib: AnimationLibrary
 
 var model: Node3D
@@ -60,8 +61,10 @@ func setup(model_idx: int, shirt: Color, shorts: Color, scale_to := 1.0, socks :
 				continue
 			var m := src.duplicate() as BaseMaterial3D
 			if i == 0:
-				m.albedo_texture = null
-				m.albedo_color = SKIN[model_idx % SKIN.size()]
+				if m.albedo_texture == null:
+					m.albedo_color = BASE_SKIN[model_idx % BASE_SKIN.size()]
+				else:
+					m.albedo_color = SKIN[model_idx % SKIN.size()]
 			elif i == 1:
 				m = _cloth(shirt)
 			elif i == 2:
