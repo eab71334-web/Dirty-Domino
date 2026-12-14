@@ -12,6 +12,7 @@ var cam: Camera3D
 var ball_n: MeshInstance3D
 var guys: Array = []
 var _cx := 0.0
+var _cz := 0.0
 var st: Array = []
 var scorer := -1
 var _prev_holder := -1
@@ -139,18 +140,18 @@ func build(s: TVMatch) -> void:
 	for side in [-1.0, 1.0]:
 		for k in 7:
 			var bx := -L / 2.0 + 8.0 + k * 15.0
-			var bz: float = side * (Wd / 2.0 + 2.2)
-			var bm := _box(Vector3(13.0, 1.0, 0.2), Vector3(bx, 0.5, bz), Color(0.05, 0.05, 0.08))
+			var bz: float = side * (Wd / 2.0 + 1.6)
+			var bm := _box(Vector3(13.0, 1.6, 0.2), Vector3(bx, 0.8, bz), Color(0.05, 0.05, 0.08))
 			bm.material_override = board
 			var ad := Label3D.new()
 			ad.text = "KRG  •  خانة وغش"
 			ad.font = ad_font
-			ad.font_size = 96
-			ad.pixel_size = 0.0105
+			ad.font_size = 120
+			ad.pixel_size = 0.0115
 			ad.modulate = Color(1.0, 0.82, 0.4)
 			ad.shaded = false
 			ad.outline_size = 0
-			ad.position = Vector3(bx, 0.52, bz - side * 0.11)
+			ad.position = Vector3(bx, 0.8, bz - side * 0.11)
 			ad.rotation.y = 0.0 if side < 0.0 else PI
 			add_child(ad)
 	var cc := Label3D.new()
@@ -187,7 +188,7 @@ func build(s: TVMatch) -> void:
 	ball_n.material_override = _mat(Color.WHITE, 0.4)
 	add_child(ball_n)
 	cam = Camera3D.new()
-	cam.fov = 36.0
+	cam.fov = 38.0
 	add_child(cam)
 	cam.position = Vector3(0, 30.0, 52.0)
 	cam.look_at(Vector3.ZERO, Vector3.UP)
@@ -245,6 +246,15 @@ func _process(delta: float) -> void:
 	var fly := sim.ball_v.length() > 4.0
 	b.y = 0.22 + (absf(sin(Time.get_ticks_msec() * 0.008)) * 0.8 if fly else 0.0)
 	ball_n.position = b
-	_cx = lerpf(_cx, clampf(b.x, -34.0, 34.0), delta * 1.6)
-	cam.position = Vector3(_cx, 10.5, 21.0)
-	cam.look_at(Vector3(_cx, 0.0, 1.0), Vector3.UP)
+	var focus := b
+	var n := 1.0
+	for i in guys.size():
+		var gp: Vector3 = (guys[i] as Node3D).position
+		if gp.distance_to(b) < 22.0:
+			focus += gp
+			n += 1.0
+	focus /= n
+	_cx = lerpf(_cx, clampf(focus.x, -36.0, 36.0), delta * 1.8)
+	_cz = lerpf(_cz, clampf(focus.z * 0.5, -8.0, 8.0), delta * 1.8)
+	cam.position = Vector3(_cx, 8.5, 16.5 + _cz)
+	cam.look_at(Vector3(_cx, 0.8, _cz), Vector3.UP)
