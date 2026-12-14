@@ -232,8 +232,8 @@ func _draw_hud() -> void:
 	# one compact broadcast strip: flag, name, score, name, flag | clock
 	var x0 := 10.0
 	var y0 := 8.0
-	draw_rect(Rect2(x0, y0, 326, 28), Color(0.04, 0.04, 0.07, 0.94))
-	draw_rect(Rect2(x0, y0, 326, 2), Color(1.0, 0.72, 0.2))
+	draw_rect(Rect2(x0, y0, 290, 28), Color(0.04, 0.04, 0.07, 0.94))
+	draw_rect(Rect2(x0, y0, 290, 2), Color(1.0, 0.72, 0.2))
 	_flag(Vector2(x0 + 18, y0 + 15), 0)
 	draw_string(FONT, Vector2(x0 + 34, y0 + 21), "ليبيا", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 	draw_rect(Rect2(x0 + 82, y0 + 4, 50, 22), Color(0.14, 0.14, 0.2))
@@ -243,7 +243,6 @@ func _draw_hud() -> void:
 	draw_rect(Rect2(x0 + 210, y0 + 4, 1, 22), Color(1, 1, 1, 0.25))
 	var m := int(clock / 60.0)
 	draw_string(FONT, Vector2(x0 + 218, y0 + 21), "%02d:%02d" % [m, int(clock) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-	draw_string(FONT, Vector2(x0 + 268, y0 + 20), "الشوط 1" if m < 45 else "الشوط 2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.78, 0.78, 0.84))
 	# bottom bar
 	draw_rect(Rect2(0, H - 22, W, 22), Color(0.04, 0.04, 0.07, 0.94))
 	draw_rect(Rect2(0, H - 22, W, 2), Color(1.0, 0.72, 0.2))
