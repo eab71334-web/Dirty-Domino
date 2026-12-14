@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 		curtains[i].scale.x = 1.0 + 0.05 * sin(_t * 0.7 + i * 2.1) + 0.015 * sin(_t * 1.9 + i)
 		curtains[i].rotation.z = 0.012 * sin(_t * 0.9 + i * 1.3)
 	if tv_mat:
-		tv_mat.emission_energy_multiplier = 0.9 + 0.05 * sin(_t * 31.0)
+		tv_mat.albedo_color = Color.WHITE * (0.92 + 0.05 * sin(_t * 31.0))
 	if cat_body:
 		cat_body.scale = Vector3(1.0, 1.0 + 0.045 * sin(_t * 1.7), 1.0 + 0.02 * sin(_t * 1.7))
 	if ac_led:
@@ -1217,9 +1217,7 @@ func _props() -> void:
 	vp.add_child(tv_match)
 	tv_mat = _plain(Color.WHITE, 0.25)
 	tv_mat.albedo_texture = vp.get_texture()
-	tv_mat.emission_enabled = true
-	tv_mat.emission_texture = vp.get_texture()
-	tv_mat.emission = Color.WHITE
+	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var scr := _sb(Vector3(0.006, 0.46, 0.8), Vector3(tvx - 0.028, 2.05, 0.5), tv_mat)
 	scr.rotation.y = 0.0
 	# match sound: crowd murmur loop, roar and the commentator when somebody scores
