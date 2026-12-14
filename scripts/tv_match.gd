@@ -22,6 +22,9 @@ var _target := -1
 var shot_goal := -1
 var overlay_only := false   # when a 3D view shows the pitch, only the scoreboard is drawn
 signal goal(team: int)
+signal kicked(i: int, kind: String)   # 'shot' or 'pass'
+signal ball_out(i: int)               # who restarts with a throw-in
+signal tackle(i: int)
 
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -67,6 +70,8 @@ func _process(delta: float) -> void:
 			var near: float = p.p.distance_to(ball)
 			if near < 70.0 and p.team != pl[holder].team:
 				tgt = ball
+				if near < 14.0 and randf() < delta * 0.35:
+					tackle.emit(i)
 		var d: Vector2 = tgt - p.p
 		var spd := 38.0 if i != holder else 46.0
 		p.v = p.v.lerp(d.normalized() * minf(spd, d.length() * 2.0), delta * 4.0)
@@ -93,6 +98,7 @@ func _process(delta: float) -> void:
 			ball = ball.clamp(Vector2(6, 12), Vector2(W - 6, H - 12))
 			ball_v = Vector2.ZERO
 			holder = _closest(ball, -1)
+			ball_out.emit(holder)
 		elif ball_v.length() < 12.0:
 			ball_v = Vector2.ZERO
 			holder = _closest(ball, -1)
@@ -106,6 +112,7 @@ func _process(delta: float) -> void:
 			var dist: float = absf(pl[holder].p.x - goal_x)
 			if dist < 120.0 and randf() < 0.7:
 				shot_goal = 1 if team == 0 else 0
+				kicked.emit(holder, "shot")
 				var aim := Vector2(goal_x, H / 2 + randf_range(-30.0, 30.0))
 				ball_v = (aim - ball).normalized() * 250.0
 			else:
@@ -120,6 +127,7 @@ func _process(delta: float) -> void:
 							best = j
 				if best >= 0:
 					_target = best
+					kicked.emit(holder, "pass")
 					ball_v = (pl[best].p - ball).normalized() * 150.0
 	queue_redraw()
 

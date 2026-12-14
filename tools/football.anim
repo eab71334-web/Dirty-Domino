@@ -1,0 +1,472 @@
+clip fb_kick_r dur=1.1 loop=0
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 lolegR rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0.25 uplegR rot -35 0 0 ease=smooth
+key 0.25 lolegR rot 70 0 0 ease=smooth
+key 0.25 spine1 rot -8 0 0 ease=smooth
+key 0.25 uparmL rot 0 0 60 ease=smooth
+key 0.25 uparmR rot 0 0 -40 ease=smooth
+key 0.45 uplegR rot 65 0 0 ease=smooth
+key 0.45 lolegR rot 5 0 0 ease=smooth
+key 0.45 spine1 rot 12 0 0 ease=smooth
+key 0.45 uparmL rot 0 0 40 ease=smooth
+key 0.45 uparmR rot 0 0 -70 ease=smooth
+key 0.75 uplegR rot 20 0 0 ease=smooth
+key 0.75 lolegR rot 25 0 0 ease=smooth
+key 0.75 spine1 rot 4 0 0 ease=smooth
+key 1.1 uplegR rot 0 0 0 ease=smooth
+key 1.1 lolegR rot 0 0 0 ease=smooth
+key 1.1 spine1 rot 0 0 0 ease=smooth
+key 1.1 uparmL rot 0 0 0 ease=smooth
+key 1.1 uparmR rot 0 0 0 ease=smooth
+
+clip fb_kick_l dur=1.1 loop=0
+key 0 uplegL rot 0 0 0 ease=smooth
+key 0 lolegL rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0.25 uplegL rot -35 0 0 ease=smooth
+key 0.25 lolegL rot 70 0 0 ease=smooth
+key 0.25 spine1 rot -8 0 0 ease=smooth
+key 0.25 uparmR rot 0 0 -60 ease=smooth
+key 0.25 uparmL rot 0 0 40 ease=smooth
+key 0.45 uplegL rot 65 0 0 ease=smooth
+key 0.45 lolegL rot 5 0 0 ease=smooth
+key 0.45 spine1 rot 12 0 0 ease=smooth
+key 0.45 uparmR rot 0 0 -40 ease=smooth
+key 0.45 uparmL rot 0 0 70 ease=smooth
+key 0.75 uplegL rot 20 0 0 ease=smooth
+key 0.75 lolegL rot 25 0 0 ease=smooth
+key 0.75 spine1 rot 4 0 0 ease=smooth
+key 1.1 uplegL rot 0 0 0 ease=smooth
+key 1.1 lolegL rot 0 0 0 ease=smooth
+key 1.1 spine1 rot 0 0 0 ease=smooth
+key 1.1 uparmR rot 0 0 0 ease=smooth
+key 1.1 uparmL rot 0 0 0 ease=smooth
+
+clip fb_pass_r dur=0.6 loop=0
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 lolegR rot 0 0 0 ease=smooth
+key 0.18 uplegR rot -20 0 0 ease=smooth
+key 0.18 lolegR rot 40 0 0 ease=smooth
+key 0.3 uplegR rot 40 0 0 ease=smooth
+key 0.3 lolegR rot 5 0 0 ease=smooth
+key 0.3 spine1 rot 6 0 0 ease=smooth
+key 0.6 uplegR rot 0 0 0 ease=smooth
+key 0.6 lolegR rot 0 0 0 ease=smooth
+key 0.6 spine1 rot 0 0 0 ease=smooth
+
+clip fb_pass_l dur=0.6 loop=0
+key 0 uplegL rot 0 0 0 ease=smooth
+key 0 lolegL rot 0 0 0 ease=smooth
+key 0.18 uplegL rot -20 0 0 ease=smooth
+key 0.18 lolegL rot 40 0 0 ease=smooth
+key 0.3 uplegL rot 40 0 0 ease=smooth
+key 0.3 lolegL rot 5 0 0 ease=smooth
+key 0.3 spine1 rot 6 0 0 ease=smooth
+key 0.6 uplegL rot 0 0 0 ease=smooth
+key 0.6 lolegL rot 0 0 0 ease=smooth
+key 0.6 spine1 rot 0 0 0 ease=smooth
+
+clip fb_volley dur=0.6 loop=0
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 lolegR rot 0 0 0 ease=smooth
+key 0 hips rot 0 0 0 ease=smooth
+key 0.3 uplegR rot 50 0 -25 ease=smooth
+key 0.3 lolegR rot 20 0 0 ease=smooth
+key 0.3 hips rot 0 0 15 ease=smooth
+key 0.3 spine1 rot 0 0 -15 ease=smooth
+key 0.3 uparmL rot 0 0 70 ease=smooth
+key 0.3 uparmR rot 0 0 -70 ease=smooth
+key 0.6 uplegR rot 0 0 0 ease=smooth
+key 0.6 lolegR rot 0 0 0 ease=smooth
+key 0.6 hips rot 0 0 0 ease=smooth
+key 0.6 spine1 rot 0 0 0 ease=smooth
+key 0.6 uparmL rot 0 0 0 ease=smooth
+key 0.6 uparmR rot 0 0 0 ease=smooth
+
+clip fb_trap dur=0.9 loop=0
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 lolegR rot 0 0 0 ease=smooth
+key 0.3 uplegR rot 55 0 0 ease=smooth
+key 0.3 lolegR rot 35 0 0 ease=smooth
+key 0.3 uparmL rot 0 0 45 ease=smooth
+key 0.3 uparmR rot 0 0 -45 ease=smooth
+key 0.55 uplegR rot 35 0 0 ease=smooth
+key 0.55 lolegR rot 60 0 0 ease=smooth
+key 0.9 uplegR rot 0 0 0 ease=smooth
+key 0.9 lolegR rot 0 0 0 ease=smooth
+key 0.9 uparmL rot 0 0 0 ease=smooth
+key 0.9 uparmR rot 0 0 0 ease=smooth
+
+clip fb_header dur=0.9 loop=0
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0 spine2 rot 0 0 0 ease=smooth
+key 0 head rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0.3 spine1 rot -18 0 0 ease=smooth
+key 0.3 spine2 rot -12 0 0 ease=smooth
+key 0.3 head rot -10 0 0 ease=smooth
+key 0.3 uparmL rot 0 0 50 ease=smooth
+key 0.3 uparmR rot 0 0 -50 ease=smooth
+key 0.5 spine1 rot 22 0 0 ease=smooth
+key 0.5 spine2 rot 18 0 0 ease=smooth
+key 0.5 head rot 15 0 0 ease=smooth
+key 0.5 uparmL rot 0 0 30 ease=smooth
+key 0.5 uparmR rot 0 0 -30 ease=smooth
+key 0.9 spine1 rot 0 0 0 ease=smooth
+key 0.9 spine2 rot 0 0 0 ease=smooth
+key 0.9 head rot 0 0 0 ease=smooth
+key 0.9 uparmL rot 0 0 0 ease=smooth
+key 0.9 uparmR rot 0 0 0 ease=smooth
+
+clip fb_slide_tackle dur=1.4 loop=0
+key 0 hips rot 0 0 0 ease=smooth
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 uplegL rot 0 0 0 ease=smooth
+key 0 lolegL rot 0 0 0 ease=smooth
+key 0.3 hips rot -55 0 0 ease=smooth
+key 0.3 uplegR rot 70 0 0 ease=smooth
+key 0.3 uplegL rot -20 0 0 ease=smooth
+key 0.3 lolegL rot 90 0 0 ease=smooth
+key 0.3 spine1 rot -15 0 0 ease=smooth
+key 0.3 uparmL rot 0 0 60 ease=smooth
+key 0.3 uparmR rot 0 0 -60 ease=smooth
+key 0.9 hips rot -65 0 0 ease=smooth
+key 0.9 uplegR rot 80 0 0 ease=smooth
+key 0.9 uplegL rot -20 0 0 ease=smooth
+key 0.9 lolegL rot 90 0 0 ease=smooth
+key 1.4 hips rot 0 0 0 ease=smooth
+key 1.4 uplegR rot 0 0 0 ease=smooth
+key 1.4 uplegL rot 0 0 0 ease=smooth
+key 1.4 lolegL rot 0 0 0 ease=smooth
+key 1.4 spine1 rot 0 0 0 ease=smooth
+key 1.4 uparmL rot 0 0 0 ease=smooth
+key 1.4 uparmR rot 0 0 0 ease=smooth
+
+clip fb_fall dur=2.2 loop=0
+key 0 hips rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0.25 hips rot 35 0 10 ease=smooth
+key 0.25 spine1 rot 35 0 0 ease=smooth
+key 0.25 uparmL rot -40 0 40 ease=smooth
+key 0.25 uparmR rot -40 0 -40 ease=smooth
+key 0.6 hips rot 85 0 0 ease=smooth
+key 0.6 spine1 rot 20 0 0 ease=smooth
+key 1.6 hips rot 85 0 0 ease=smooth
+key 2.2 hips rot 0 0 0 ease=smooth
+key 2.2 spine1 rot 0 0 0 ease=smooth
+key 2.2 uparmL rot 0 0 0 ease=smooth
+key 2.2 uparmR rot 0 0 0 ease=smooth
+
+clip fb_gk_ready dur=1.6 loop=1
+key 0 uplegL rot 30 0 0 ease=smooth
+key 0 uplegR rot 30 0 0 ease=smooth
+key 0 lolegL rot -40 0 0 ease=smooth
+key 0 lolegR rot -40 0 0 ease=smooth
+key 0 spine1 rot 25 0 0 ease=smooth
+key 0 uparmL rot 0 0 35 ease=smooth
+key 0 uparmR rot 0 0 -35 ease=smooth
+key 0 loarmL rot -40 0 0 ease=smooth
+key 0 loarmR rot -40 0 0 ease=smooth
+key 0.8 uplegL rot 36 0 0 ease=smooth
+key 0.8 uplegR rot 36 0 0 ease=smooth
+key 0.8 lolegL rot -48 0 0 ease=smooth
+key 0.8 lolegR rot -48 0 0 ease=smooth
+key 0.8 spine1 rot 30 0 0 ease=smooth
+key 1.6 uplegL rot 30 0 0 ease=smooth
+key 1.6 uplegR rot 30 0 0 ease=smooth
+key 1.6 lolegL rot -40 0 0 ease=smooth
+key 1.6 lolegR rot -40 0 0 ease=smooth
+key 1.6 spine1 rot 25 0 0 ease=smooth
+
+clip fb_gk_dive_l dur=2.0 loop=0
+key 0 hips rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0.35 hips rot 0 0 70 ease=smooth
+key 0.35 spine1 rot 0 0 20 ease=smooth
+key 0.35 uparmL rot 0 0 150 ease=smooth
+key 0.35 uparmR rot 0 0 -150 ease=smooth
+key 0.35 uplegL rot 0 0 20 ease=smooth
+key 0.35 uplegR rot 0 0 -10 ease=smooth
+key 0.7 hips rot 0 0 95 ease=smooth
+key 0.7 uparmL rot 0 0 160 ease=smooth
+key 0.7 uparmR rot 0 0 -160 ease=smooth
+key 1.5 hips rot 0 0 95 ease=smooth
+key 2.0 hips rot 0 0 0 ease=smooth
+key 2.0 spine1 rot 0 0 0 ease=smooth
+key 2.0 uparmL rot 0 0 0 ease=smooth
+key 2.0 uparmR rot 0 0 0 ease=smooth
+key 2.0 uplegL rot 0 0 0 ease=smooth
+key 2.0 uplegR rot 0 0 0 ease=smooth
+
+clip fb_gk_dive_r dur=2.0 loop=0
+key 0 hips rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0.35 hips rot 0 0 -70 ease=smooth
+key 0.35 spine1 rot 0 0 -20 ease=smooth
+key 0.35 uparmR rot 0 0 -150 ease=smooth
+key 0.35 uparmL rot 0 0 150 ease=smooth
+key 0.35 uplegR rot 0 0 -20 ease=smooth
+key 0.35 uplegL rot 0 0 10 ease=smooth
+key 0.7 hips rot 0 0 -95 ease=smooth
+key 0.7 uparmR rot 0 0 -160 ease=smooth
+key 0.7 uparmL rot 0 0 160 ease=smooth
+key 1.5 hips rot 0 0 -95 ease=smooth
+key 2.0 hips rot 0 0 0 ease=smooth
+key 2.0 spine1 rot 0 0 0 ease=smooth
+key 2.0 uparmR rot 0 0 0 ease=smooth
+key 2.0 uparmL rot 0 0 0 ease=smooth
+key 2.0 uplegR rot 0 0 0 ease=smooth
+key 2.0 uplegL rot 0 0 0 ease=smooth
+
+clip fb_gk_catch dur=0.9 loop=0
+key 0 uparmL rot 0 0 30 ease=smooth
+key 0 uparmR rot 0 0 -30 ease=smooth
+key 0 loarmL rot 0 0 0 ease=smooth
+key 0 loarmR rot 0 0 0 ease=smooth
+key 0.3 uparmL rot -80 0 20 ease=smooth
+key 0.3 uparmR rot -80 0 -20 ease=smooth
+key 0.55 uparmL rot -70 0 10 ease=smooth
+key 0.55 uparmR rot -70 0 -10 ease=smooth
+key 0.55 loarmL rot -90 0 0 ease=smooth
+key 0.55 loarmR rot -90 0 0 ease=smooth
+key 0.55 spine1 rot 20 0 0 ease=smooth
+key 0.9 uparmL rot 0 0 0 ease=smooth
+key 0.9 uparmR rot 0 0 0 ease=smooth
+key 0.9 loarmL rot 0 0 0 ease=smooth
+key 0.9 loarmR rot 0 0 0 ease=smooth
+key 0.9 spine1 rot 0 0 0 ease=smooth
+
+clip fb_gk_throw dur=1.0 loop=0
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0 loarmR rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0.35 uparmR rot 20 0 -60 ease=smooth
+key 0.35 loarmR rot -100 0 0 ease=smooth
+key 0.35 spine1 rot -12 0 0 ease=smooth
+key 0.6 uparmR rot -100 0 -30 ease=smooth
+key 0.6 loarmR rot -5 0 0 ease=smooth
+key 0.6 spine1 rot 18 0 0 ease=smooth
+key 1.0 uparmR rot 0 0 0 ease=smooth
+key 1.0 loarmR rot 0 0 0 ease=smooth
+key 1.0 spine1 rot 0 0 0 ease=smooth
+
+clip fb_throw_in dur=1.5 loop=0
+key 0 uparmL rot 0 0 0 ease=smooth
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0.5 uparmL rot -30 0 140 ease=smooth
+key 0.5 uparmR rot -30 0 -140 ease=smooth
+key 0.5 loarmL rot -90 0 0 ease=smooth
+key 0.5 loarmR rot -90 0 0 ease=smooth
+key 0.5 spine1 rot -22 0 0 ease=smooth
+key 0.5 head rot -12 0 0 ease=smooth
+key 0.8 uparmL rot -150 0 40 ease=smooth
+key 0.8 uparmR rot -150 0 -40 ease=smooth
+key 0.8 loarmL rot -5 0 0 ease=smooth
+key 0.8 loarmR rot -5 0 0 ease=smooth
+key 0.8 spine1 rot 25 0 0 ease=smooth
+key 0.8 head rot 8 0 0 ease=smooth
+key 1.5 uparmL rot 0 0 0 ease=smooth
+key 1.5 uparmR rot 0 0 0 ease=smooth
+key 1.5 loarmL rot 0 0 0 ease=smooth
+key 1.5 loarmR rot 0 0 0 ease=smooth
+key 1.5 spine1 rot 0 0 0 ease=smooth
+key 1.5 head rot 0 0 0 ease=smooth
+
+clip fb_cheer dur=1.2 loop=1
+key 0 uparmL rot 0 0 150 ease=smooth
+key 0 uparmR rot 0 0 -150 ease=smooth
+key 0 spine1 rot -8 0 0 ease=smooth
+key 0 head rot -10 0 0 ease=smooth
+key 0 uplegL rot 0 0 0 ease=smooth
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0.3 uparmL rot 0 0 165 ease=smooth
+key 0.3 uparmR rot 0 0 -165 ease=smooth
+key 0.3 spine1 rot -14 0 0 ease=smooth
+key 0.3 uplegL rot 25 0 0 ease=smooth
+key 0.3 uplegR rot 25 0 0 ease=smooth
+key 0.3 lolegL rot -40 0 0 ease=smooth
+key 0.3 lolegR rot -40 0 0 ease=smooth
+key 0.6 uparmL rot 0 0 150 ease=smooth
+key 0.6 uparmR rot 0 0 -150 ease=smooth
+key 0.6 spine1 rot -8 0 0 ease=smooth
+key 0.6 uplegL rot 0 0 0 ease=smooth
+key 0.6 uplegR rot 0 0 0 ease=smooth
+key 0.6 lolegL rot 0 0 0 ease=smooth
+key 0.6 lolegR rot 0 0 0 ease=smooth
+key 0.9 uparmL rot 0 0 165 ease=smooth
+key 0.9 uparmR rot 0 0 -165 ease=smooth
+key 0.9 uplegL rot 25 0 0 ease=smooth
+key 0.9 uplegR rot 25 0 0 ease=smooth
+key 0.9 lolegL rot -40 0 0 ease=smooth
+key 0.9 lolegR rot -40 0 0 ease=smooth
+key 1.2 uparmL rot 0 0 150 ease=smooth
+key 1.2 uparmR rot 0 0 -150 ease=smooth
+key 1.2 uplegL rot 0 0 0 ease=smooth
+key 1.2 uplegR rot 0 0 0 ease=smooth
+key 1.2 lolegL rot 0 0 0 ease=smooth
+key 1.2 lolegR rot 0 0 0 ease=smooth
+
+clip fb_fist_pump dur=1.0 loop=1
+key 0 uparmR rot 0 0 0 ease=smooth
+key 0 loarmR rot 0 0 0 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 0.25 uparmR rot -30 0 -70 ease=smooth
+key 0.25 loarmR rot -120 0 0 ease=smooth
+key 0.25 spine1 rot -10 0 0 ease=smooth
+key 0.5 uparmR rot -20 0 -120 ease=smooth
+key 0.5 loarmR rot -60 0 0 ease=smooth
+key 0.5 spine1 rot -5 0 0 ease=smooth
+key 0.75 uparmR rot -30 0 -70 ease=smooth
+key 0.75 loarmR rot -120 0 0 ease=smooth
+key 1.0 uparmR rot 0 0 0 ease=smooth
+key 1.0 loarmR rot 0 0 0 ease=smooth
+key 1.0 spine1 rot 0 0 0 ease=smooth
+
+clip fb_arms_wide dur=1.4 loop=1
+key 0 uparmL rot 0 0 80 ease=smooth
+key 0 uparmR rot 0 0 -80 ease=smooth
+key 0 spine1 rot -6 0 0 ease=smooth
+key 0 head rot -8 0 0 ease=smooth
+key 0.7 uparmL rot 0 0 95 ease=smooth
+key 0.7 uparmR rot 0 0 -95 ease=smooth
+key 0.7 spine1 rot -10 0 0 ease=smooth
+key 1.4 uparmL rot 0 0 80 ease=smooth
+key 1.4 uparmR rot 0 0 -80 ease=smooth
+key 1.4 spine1 rot -6 0 0 ease=smooth
+
+clip fb_disappointed dur=2.0 loop=1
+key 0 uparmL rot -120 0 60 ease=smooth
+key 0 uparmR rot -120 0 -60 ease=smooth
+key 0 loarmL rot -130 0 0 ease=smooth
+key 0 loarmR rot -130 0 0 ease=smooth
+key 0 head rot 20 0 0 ease=smooth
+key 0 spine1 rot 12 0 0 ease=smooth
+key 1.0 head rot 24 0 0 ease=smooth
+key 1.0 spine1 rot 16 0 0 ease=smooth
+key 2.0 head rot 20 0 0 ease=smooth
+key 2.0 spine1 rot 12 0 0 ease=smooth
+
+clip fb_hands_on_hips dur=2.0 loop=1
+key 0 uparmL rot 0 0 40 ease=smooth
+key 0 uparmR rot 0 0 -40 ease=smooth
+key 0 loarmL rot -90 0 0 ease=smooth
+key 0 loarmR rot -90 0 0 ease=smooth
+key 0 spine1 rot -2 0 0 ease=smooth
+key 0 head rot 0 0 0 ease=smooth
+key 1.0 spine1 rot -4 0 0 ease=smooth
+key 1.0 head rot -4 12 0 ease=smooth
+key 2.0 spine1 rot -2 0 0 ease=smooth
+key 2.0 head rot 0 0 0 ease=smooth
+
+clip fb_clap dur=1.0 loop=1
+key 0 uparmL rot -60 0 30 ease=smooth
+key 0 uparmR rot -60 0 -30 ease=smooth
+key 0 loarmL rot -80 0 0 ease=smooth
+key 0 loarmR rot -80 0 0 ease=smooth
+key 0.25 uparmL rot -60 0 5 ease=smooth
+key 0.25 uparmR rot -60 0 -5 ease=smooth
+key 0.5 uparmL rot -60 0 30 ease=smooth
+key 0.5 uparmR rot -60 0 -30 ease=smooth
+key 0.75 uparmL rot -60 0 5 ease=smooth
+key 0.75 uparmR rot -60 0 -5 ease=smooth
+key 1.0 uparmL rot -60 0 30 ease=smooth
+key 1.0 uparmR rot -60 0 -30 ease=smooth
+
+clip fb_shout_instruct dur=1.6 loop=1
+key 0 uparmR rot -80 0 -40 ease=smooth
+key 0 loarmR rot -20 0 0 ease=smooth
+key 0 head rot 0 0 0 ease=smooth
+key 0.4 uparmR rot -85 0 -50 ease=smooth
+key 0.4 head rot -8 0 0 ease=smooth
+key 0.8 uparmR rot -75 0 -35 ease=smooth
+key 0.8 head rot -2 10 0 ease=smooth
+key 1.2 uparmR rot -85 0 -50 ease=smooth
+key 1.2 head rot -8 -10 0 ease=smooth
+key 1.6 uparmR rot -80 0 -40 ease=smooth
+key 1.6 head rot 0 0 0 ease=smooth
+
+clip fb_stretch_side dur=2.4 loop=1
+key 0 uparmL rot 0 0 170 ease=smooth
+key 0 uparmR rot 0 0 -170 ease=smooth
+key 0 spine1 rot 0 0 0 ease=smooth
+key 1.2 spine1 rot 0 0 -22 ease=smooth
+key 1.2 spine2 rot 0 0 -10 ease=smooth
+key 2.4 spine1 rot 0 0 0 ease=smooth
+key 2.4 spine2 rot 0 0 0 ease=smooth
+
+clip fb_high_knees dur=0.7 loop=1
+key 0 uplegL rot 70 0 0 ease=smooth
+key 0 lolegL rot -80 0 0 ease=smooth
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 lolegR rot 0 0 0 ease=smooth
+key 0 uparmR rot -50 0 -10 ease=smooth
+key 0 uparmL rot 30 0 10 ease=smooth
+key 0 loarmL rot -80 0 0 ease=smooth
+key 0 loarmR rot -80 0 0 ease=smooth
+key 0.35 uplegR rot 70 0 0 ease=smooth
+key 0.35 lolegR rot -80 0 0 ease=smooth
+key 0.35 uplegL rot 0 0 0 ease=smooth
+key 0.35 lolegL rot 0 0 0 ease=smooth
+key 0.35 uparmL rot -50 0 10 ease=smooth
+key 0.35 uparmR rot 30 0 -10 ease=smooth
+key 0.7 uplegL rot 70 0 0 ease=smooth
+key 0.7 lolegL rot -80 0 0 ease=smooth
+key 0.7 uplegR rot 0 0 0 ease=smooth
+key 0.7 lolegR rot 0 0 0 ease=smooth
+key 0.7 uparmR rot -50 0 -10 ease=smooth
+key 0.7 uparmL rot 30 0 10 ease=smooth
+
+clip fb_lunge_stretch dur=2.6 loop=1
+key 0 uplegR rot -35 0 0 ease=smooth
+key 0 lolegR rot 35 0 0 ease=smooth
+key 0 uplegL rot 55 0 0 ease=smooth
+key 0 lolegL rot -60 0 0 ease=smooth
+key 0 hips rot 0 0 0 ease=smooth
+key 0 uparmL rot 0 0 0 ease=smooth
+key 1.3 uplegR rot -45 0 0 ease=smooth
+key 1.3 uplegL rot 65 0 0 ease=smooth
+key 1.3 lolegL rot -75 0 0 ease=smooth
+key 1.3 hips rot 10 0 0 ease=smooth
+key 2.6 uplegR rot -35 0 0 ease=smooth
+key 2.6 lolegR rot 35 0 0 ease=smooth
+key 2.6 uplegL rot 55 0 0 ease=smooth
+key 2.6 lolegL rot -60 0 0 ease=smooth
+key 2.6 hips rot 0 0 0 ease=smooth
+
+clip fb_side_shuffle dur=0.8 loop=1
+key 0 uplegL rot 0 0 -10 ease=smooth
+key 0 uplegR rot 0 0 -25 ease=smooth
+key 0 spine1 rot 14 0 0 ease=smooth
+key 0 uparmL rot -20 0 50 ease=smooth
+key 0 uparmR rot -20 0 -50 ease=smooth
+key 0.4 uplegL rot 0 0 25 ease=smooth
+key 0.4 uplegR rot 0 0 10 ease=smooth
+key 0.4 spine1 rot 14 0 0 ease=smooth
+key 0.8 uplegL rot 0 0 -10 ease=smooth
+key 0.8 uplegR rot 0 0 -25 ease=smooth
+key 0.8 spine1 rot 14 0 0 ease=smooth
+
+clip fb_jog_idle dur=0.9 loop=1
+key 0 uplegL rot 0 0 0 ease=smooth
+key 0 uplegR rot 0 0 0 ease=smooth
+key 0 spine1 rot 4 0 0 ease=smooth
+key 0.225 uplegL rot 25 0 0 ease=smooth
+key 0.225 lolegL rot -35 0 0 ease=smooth
+key 0.45 uplegL rot 0 0 0 ease=smooth
+key 0.45 lolegL rot 0 0 0 ease=smooth
+key 0.675 uplegR rot 25 0 0 ease=smooth
+key 0.675 lolegR rot -35 0 0 ease=smooth
+key 0.9 uplegR rot 0 0 0 ease=smooth
+key 0.9 lolegR rot 0 0 0 ease=smooth

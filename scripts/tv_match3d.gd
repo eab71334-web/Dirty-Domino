@@ -12,6 +12,50 @@ var cam: Camera3D
 var ball_n: MeshInstance3D
 var guys: Array = []
 var _cx := 0.0
+var st: Array = []
+var scorer := -1
+var _prev_holder := -1
+const IDLES := ["standing_still", "fb_hands_on_hips", "fb_shout_instruct", "fb_stretch_side", "fb_lunge_stretch", "fb_hands_on_hips", "fb_clap", "idle"]
+const CELEBS := ["fb_cheer", "fb_fist_pump", "fb_arms_wide", "fb_cheer", "fb_clap"]
+
+func _is_gk(i: int) -> bool:
+	return i == 0 or i == 10
+
+func _face(i: int, target: Vector3) -> void:
+	var g: Node3D = guys[i]
+	var d := target - g.position
+	st[i].yaw = atan2(d.x, d.z)
+
+func _on_kick(i: int, kind: String) -> void:
+	var g: FBPlayer = guys[i]
+	var goal_x: float = L / 2.0 if sim.pl[i].team == 0 else -L / 2.0
+	var aim := Vector3(goal_x, 0, 0) if kind == "shot" else _to3(sim.pl[sim._target].p) if sim._target >= 0 else g.position
+	_face(i, aim)
+	var clip := "fb_pass_r" if kind == "pass" else ("fb_volley" if randf() < 0.25 else "fb_kick_r")
+	if kind == "pass" and randf() < 0.4:
+		clip = "fb_pass_l"
+	if kind == "shot" and randf() < 0.2:
+		clip = "fb_kick_l"
+	g.play(clip, 1.0, 0.1, true)
+	if kind == "shot":
+		var gk := 10 if sim.pl[i].team == 0 else 0
+		st[gk].dive_t = 0.25
+		var loc: Vector3 = (guys[gk] as Node3D).basis.inverse() * (_to3(sim.ball) - (guys[gk] as Node3D).position)
+		var aimz := clampf(randf_range(-0.5, 0.5), -1.0, 1.0)
+		st[gk].dive = "fb_gk_dive_l" if (aimz + loc.x * 0.05) > 0.0 else "fb_gk_dive_r"
+
+func _on_out(i: int) -> void:
+	_face(i, Vector3(0, 0, 0))
+	(guys[i] as FBPlayer).play("fb_throw_in", 1.0, 0.12, true)
+
+func _on_tackle(i: int) -> void:
+	var g: FBPlayer = guys[i]
+	if g.busy():
+		return
+	_face(i, _to3(sim.ball))
+	g.play("fb_slide_tackle", 1.2, 0.1, true)
+	if sim.holder >= 0 and randf() < 0.3:
+		(guys[sim.holder] as FBPlayer).play("fb_fall", 1.1, 0.1, true)
 
 func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -89,38 +133,30 @@ func build(s: TVMatch) -> void:
 			for k in 26:
 				var f := _box(Vector3(1.2, 1.6, 0.8), Vector3(rng.randf_range(-L / 2 - 4.0, L / 2 + 4.0), 1.9 + tier * 1.3, z - side * 0.9), Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf_range(0.5, 0.95)))
 				f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# players
-	var kit := [Color(0.1, 0.8, 0.25), Color(0.9, 0.12, 0.1)]
-	var skin := _mat(Color(0.85, 0.65, 0.5))
-	for p in sim.pl:
-		var g := Node3D.new()
-		var body := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.4
-		cap.height = 1.5
-		body.mesh = cap
-		body.material_override = _mat(kit[p.team])
-		body.position.y = 1.1
-		g.add_child(body)
-		var head := MeshInstance3D.new()
-		var sp := SphereMesh.new()
-		sp.radius = 0.28
-		sp.height = 0.56
-		head.mesh = sp
-		head.material_override = skin
-		head.position.y = 2.1
-		g.add_child(head)
+	# players: Sabak footballers in kit
+	var kits := [[Color(0.08, 0.7, 0.22), Color.WHITE, Color(0.08, 0.7, 0.22)], [Color(0.85, 0.1, 0.08), Color(0.06, 0.06, 0.08), Color(0.85, 0.1, 0.08)]]
+	var gks := [[Color(0.95, 0.78, 0.1), Color(0.06, 0.06, 0.08), Color(0.95, 0.78, 0.1)], [Color(0.55, 0.25, 0.75), Color(0.06, 0.06, 0.08), Color(0.55, 0.25, 0.75)]]
+	for i in sim.pl.size():
+		var team: int = sim.pl[i].team
+		var k: Array = gks[team] if _is_gk(i) else kits[team]
+		var g := FBPlayer.new()
 		add_child(g)
+		g.setup(i, k[0], k[1], 1.0, k[2])
 		guys.append(g)
+		st.append({"yaw": 0.0 if team == 0 else PI, "idle": "", "next": randf_range(2.0, 6.0), "dive_t": -1.0, "dive": ""})
+	sim.kicked.connect(_on_kick)
+	sim.ball_out.connect(_on_out)
+	sim.tackle.connect(_on_tackle)
+	sim.goal.connect(func(team: int) -> void: scorer = team)
 	ball_n = MeshInstance3D.new()
 	var bs := SphereMesh.new()
-	bs.radius = 0.4
-	bs.height = 0.8
+	bs.radius = 0.22
+	bs.height = 0.44
 	ball_n.mesh = bs
 	ball_n.material_override = _mat(Color.WHITE, 0.4)
 	add_child(ball_n)
 	cam = Camera3D.new()
-	cam.fov = 38.0
+	cam.fov = 36.0
 	add_child(cam)
 	cam.position = Vector3(0, 30.0, 52.0)
 	cam.look_at(Vector3.ZERO, Vector3.UP)
@@ -128,20 +164,56 @@ func build(s: TVMatch) -> void:
 func _process(delta: float) -> void:
 	if sim == null:
 		return
+	var celebrating: bool = sim._goal_t > 0.0
 	for i in guys.size():
 		var p: Dictionary = sim.pl[i]
-		var g: Node3D = guys[i]
-		var pos := _to3(p.p)
-		g.position = pos
+		var g: FBPlayer = guys[i]
+		var d: Dictionary = st[i]
+		g.tick(delta)
+		g.position = _to3(p.p)
 		var sp: float = (p.v as Vector2).length()
-		if sp > 3.0:
-			g.rotation.y = lerp_angle(g.rotation.y, atan2(p.v.x, p.v.y), delta * 8.0)
-		g.get_child(0).position.y = 1.1 + absf(sin(Time.get_ticks_msec() * 0.012 + i)) * 0.18 * clampf(sp / 40.0, 0.0, 1.0)
-		g.get_child(0).rotation.x = clampf(sp / 40.0, 0.0, 1.0) * 0.18
+		if celebrating:
+			if not g.busy() and g.cur not in CELEBS and g.cur != "fb_disappointed":
+				if p.team == scorer:
+					g.play(CELEBS[i % CELEBS.size()], 1.0, 0.2)
+				else:
+					g.play("fb_disappointed" if i % 2 == 0 else "fb_hands_on_hips", 1.0, 0.25)
+				d.yaw = PI * 0.5 if p.team == scorer else d.yaw
+		elif not g.busy():
+			if d.dive_t > 0.0:
+				d.dive_t -= delta
+				if d.dive_t <= 0.0:
+					g.play(d.dive, 1.1, 0.08, true)
+					d.dive_t = -1.0
+			elif sp > 26.0:
+				g.play("run", clampf(sp / 30.0, 0.8, 1.5))
+				d.yaw = atan2(p.v.x, p.v.y)
+			elif sp > 7.0:
+				g.play("walk", clampf(sp / 11.0, 0.7, 1.3))
+				d.yaw = atan2(p.v.x, p.v.y)
+			elif _is_gk(i):
+				g.play("fb_gk_ready")
+				_face(i, _to3(sim.ball))
+			else:
+				d.next -= delta
+				if d.idle == "" or d.next <= 0.0 or g.cur in ["run", "walk"]:
+					if d.next <= 0.0 or d.idle == "" or g.cur in ["run", "walk"]:
+						d.idle = IDLES[randi() % IDLES.size()]
+						d.next = randf_range(4.0, 9.0)
+				g.play(d.idle)
+				_face(i, _to3(sim.ball))
+		g.rotation.y = lerp_angle(g.rotation.y, d.yaw, minf(1.0, delta * 9.0))
+	# receiving a pass: first touch
+	if sim.holder != _prev_holder:
+		if _prev_holder >= 0 and sim.ball_v.length() < 20.0 and randf() < 0.35 and not celebrating:
+			var r: FBPlayer = guys[sim.holder]
+			if not r.busy() and not _is_gk(sim.holder):
+				r.play("fb_trap", 1.0, 0.1, true)
+		_prev_holder = sim.holder
 	var b := _to3(sim.ball)
 	var fly := sim.ball_v.length() > 4.0
-	b.y = 0.4 + (absf(sin(Time.get_ticks_msec() * 0.01)) * 1.2 if fly else 0.0)
+	b.y = 0.22 + (absf(sin(Time.get_ticks_msec() * 0.008)) * 0.8 if fly else 0.0)
 	ball_n.position = b
 	_cx = lerpf(_cx, clampf(b.x, -34.0, 34.0), delta * 1.6)
-	cam.position = Vector3(_cx, 26.0, 46.0)
-	cam.look_at(Vector3(_cx, 0.0, 2.0), Vector3.UP)
+	cam.position = Vector3(_cx, 10.5, 21.0)
+	cam.look_at(Vector3(_cx, 0.0, 1.0), Vector3.UP)
