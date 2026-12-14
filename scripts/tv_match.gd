@@ -20,6 +20,7 @@ var _goal_t := 0.0
 var _pass_t := 1.0
 var _target := -1
 var shot_goal := -1
+var overlay_only := false   # when a 3D view shows the pitch, only the scoreboard is drawn
 signal goal(team: int)
 
 func _ready() -> void:
@@ -145,6 +146,11 @@ func _score(team: int) -> void:
 	goal.emit(team)
 
 func _draw() -> void:
+	if not overlay_only:
+		_draw_pitch()
+	_draw_hud()
+
+func _draw_pitch() -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.05, 0.06, 0.05))
 	var a := PAD
 	var b := Vector2(W, H) - PAD
@@ -168,13 +174,17 @@ func _draw() -> void:
 		draw_circle(p.p + Vector2(0, -3.5), 2.2, Color(0.85, 0.65, 0.5))
 	draw_circle(ball + Vector2(1, 2), 3.2, Color(0, 0, 0, 0.35))
 	draw_circle(ball, 3.0, Color(1, 1, 1))
+
+func _draw_hud() -> void:
 	# scoreboard
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.4, 1.4))
 	draw_rect(Rect2(10, 6, 190, 22), Color(0.05, 0.05, 0.08, 0.9))
 	draw_rect(Rect2(10, 6, 5, 22), Color(0.1, 0.8, 0.25))
 	draw_rect(Rect2(195, 6, 5, 22), Color(0.9, 0.12, 0.1))
 	draw_string(FONT, Vector2(20, 22), "الأخضر", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 	draw_string(FONT, Vector2(84, 22), "%d - %d" % [score[0], score[1]], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.9, 0.4))
 	draw_string(FONT, Vector2(138, 22), "الأحمر", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var m := int(clock / 60.0)
 	draw_rect(Rect2(W - 70, 6, 60, 22), Color(0.05, 0.05, 0.08, 0.9))
 	draw_string(FONT, Vector2(W - 62, 22), "%02d:%02d" % [m, int(clock) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)

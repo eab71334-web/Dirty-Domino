@@ -1210,16 +1210,25 @@ func _props() -> void:
 	_sb(Vector3(0.12, 0.06, 0.12), Vector3(tvx + 0.04, 2.05, 0.5), _plain(Color(0.12, 0.12, 0.13), 0.6, 0.5))
 	var vp := SubViewport.new()
 	vp.size = Vector2i(512, 288)
-	vp.disable_3d = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	tv_match = TVMatch.new()
+	tv_match.overlay_only = true
+	var view3d := TVMatch3D.new()
+	vp.add_child(view3d)
+	tv_match.name = "Sim"
 	vp.add_child(tv_match)
+	view3d.build(tv_match)
 	tv_mat = _plain(Color.WHITE, 0.25)
 	tv_mat.albedo_texture = vp.get_texture()
 	tv_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var scr := _sb(Vector3(0.006, 0.46, 0.8), Vector3(tvx - 0.028, 2.05, 0.5), tv_mat)
-	scr.rotation.y = 0.0
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.8, 0.45)
+	var scr := _mesh(qm, tv_mat, Vector3(tvx - 0.03, 2.05, 0.5), self)
+	scr.rotation.y = -PI / 2.0
+	scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# match sound: crowd murmur loop, roar and the commentator when somebody scores
 	var tvpos := Vector3(tvx - 0.1, 2.05, 0.5)
 	var crowd := _tv_player("res://audio/tv_crowd.wav", tvpos, -17.0, true)
