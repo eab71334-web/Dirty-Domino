@@ -69,7 +69,8 @@ var _t := 0.0
 var _last_sec := -1
 var curtains: Array = []
 var tv_mat: StandardMaterial3D
-var tv_dots: Array = []
+var tv_match: TVMatch
+signal tv_goal(team: int)
 var cat_body: Node3D
 var ac_led: StandardMaterial3D
 
@@ -110,11 +111,7 @@ func _process(delta: float) -> void:
 		curtains[i].scale.x = 1.0 + 0.05 * sin(_t * 0.7 + i * 2.1) + 0.015 * sin(_t * 1.9 + i)
 		curtains[i].rotation.z = 0.012 * sin(_t * 0.9 + i * 1.3)
 	if tv_mat:
-		tv_mat.emission_energy_multiplier = 1.1 + 0.12 * sin(_t * 31.0) + 0.06 * sin(_t * 7.3)
-		for i in tv_dots.size():
-			var d: Node3D = tv_dots[i]
-			d.position.z = 0.5 + sin(_t * (0.9 + 0.2 * i) + i * 1.7) * 0.26
-			d.position.y = 2.05 + cos(_t * (0.7 + 0.15 * i) + i) * 0.12
+		tv_mat.emission_energy_multiplier = 0.9 + 0.05 * sin(_t * 31.0)
 	if cat_body:
 		cat_body.scale = Vector3(1.0, 1.0 + 0.045 * sin(_t * 1.7), 1.0 + 0.02 * sin(_t * 1.7))
 	if ac_led:
@@ -1211,21 +1208,33 @@ func _props() -> void:
 	var tvx := 2.3
 	_sb(Vector3(0.05, 0.52, 0.88), Vector3(tvx, 2.05, 0.5), _plain(Color(0.03, 0.03, 0.035), 0.4))
 	_sb(Vector3(0.12, 0.06, 0.12), Vector3(tvx + 0.04, 2.05, 0.5), _plain(Color(0.12, 0.12, 0.13), 0.6, 0.5))
-	tv_mat = _plain(Color(0.1, 0.45, 0.18), 0.3)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(512, 288)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	tv_match = TVMatch.new()
+	vp.add_child(tv_match)
+	tv_mat = _plain(Color.WHITE, 0.25)
+	tv_mat.albedo_texture = vp.get_texture()
 	tv_mat.emission_enabled = true
-	tv_mat.emission = Color(0.12, 0.5, 0.2)
-	_sb(Vector3(0.006, 0.46, 0.8), Vector3(tvx - 0.028, 2.05, 0.5), tv_mat)
-	var line := _plain(Color(0.9, 0.95, 0.9), 0.5)
-	line.emission_enabled = true
-	line.emission = Color(0.8, 0.9, 0.8)
-	_sb(Vector3(0.007, 0.44, 0.012), Vector3(tvx - 0.029, 2.05, 0.5), line)
-	_sb(Vector3(0.007, 0.012, 0.78), Vector3(tvx - 0.029, 2.27, 0.5), line)
-	_sb(Vector3(0.007, 0.012, 0.78), Vector3(tvx - 0.029, 1.83, 0.5), line)
-	for i in 3:
-		var dot := sphere(0.016 if i == 2 else 0.022, Vector3(tvx - 0.033, 2.05, 0.5), _glow([Color(0.9, 0.15, 0.1), Color(0.95, 0.95, 0.95), Color(1, 1, 0.8)][i], 1.0))
-		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tv_dots.append(dot)
-	_sb(Vector3(0.007, 0.05, 0.22), Vector3(tvx - 0.029, 2.2, 0.5), _plain(Color(0.02, 0.02, 0.02), 0.5))
+	tv_mat.emission_texture = vp.get_texture()
+	tv_mat.emission = Color.WHITE
+	var scr := _sb(Vector3(0.006, 0.46, 0.8), Vector3(tvx - 0.028, 2.05, 0.5), tv_mat)
+	scr.rotation.y = 0.0
+	# match sound: crowd murmur loop, roar and the commentator when somebody scores
+	var tvpos := Vector3(tvx - 0.1, 2.05, 0.5)
+	var crowd := _tv_player("res://audio/tv_crowd.wav", tvpos, -17.0, true)
+	var roar := _tv_player("res://audio/tv_goal.wav", tvpos, -9.0, false)
+	var talk := _tv_player("res://audio/tv_commentary.mp3", tvpos, -8.0, false)
+	tv_match.goal.connect(func(team: int) -> void:
+		tv_goal.emit(team)
+		if roar:
+			roar.play()
+		if talk and not talk.playing:
+			talk.play())
+	if crowd:
+		crowd.play()
 	# wall air-conditioner with a standby light
 	_sb(Vector3(0.24, 0.28, 0.92), Vector3(2.22, 2.62, -0.75), _plain(Color(0.88, 0.88, 0.84), 0.45))
 	_sb(Vector3(0.2, 0.03, 0.86), Vector3(2.19, 2.5, -0.75), _plain(Color(0.7, 0.7, 0.68), 0.5))
@@ -1354,3 +1363,22 @@ func _props() -> void:
 	tail.reparent(cat_body, false)
 	var paw := sphere(0.03, Vector3(0.2, 0.03, 0.0), fur2)
 	paw.reparent(cat_body, false)
+
+func _tv_player(path: String, pos: Vector3, db: float, loop: bool) -> AudioStreamPlayer3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var st = load(path)
+	if st == null:
+		return null
+	if loop and st is AudioStreamWAV:
+		st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		st.loop_begin = 0
+		st.loop_end = int(st.get_length() * st.mix_rate)
+	var pl := AudioStreamPlayer3D.new()
+	pl.stream = st
+	pl.position = pos
+	pl.volume_db = db
+	pl.unit_size = 2.5
+	pl.max_distance = 12.0
+	add_child(pl)
+	return pl
