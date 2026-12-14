@@ -183,6 +183,24 @@ func _draw_pitch() -> void:
 	draw_circle(ball + Vector2(1, 2), 3.2, Color(0, 0, 0, 0.35))
 	draw_circle(ball, 3.0, Color(1, 1, 1))
 
+const LOGO_PATH := "res://assets/sabak_logo.png"
+
+## "Presented by Sabak Engine": the real logo file when it is in the project, otherwise a plain hexagon + wordmark
+func _sponsor(at: Vector2, k: float) -> void:
+	draw_string(FONT, at + Vector2(-8, 4) * k, "برعاية", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color(0.8, 0.8, 0.85))
+	var x := at.x + 40.0 * k
+	if ResourceLoader.exists(LOGO_PATH):
+		var tex: Texture2D = load(LOGO_PATH)
+		var h := 18.0 * k
+		draw_texture_rect(tex, Rect2(x, at.y - h / 2.0, h * tex.get_width() / tex.get_height(), h), false)
+		return
+	var pts := PackedVector2Array()
+	for i in 6:
+		pts.append(Vector2(x + 7.0 * k, at.y) + Vector2(cos(TAU * i / 6.0), sin(TAU * i / 6.0)) * 7.0 * k)
+	draw_colored_polygon(pts, Color(1.0, 0.72, 0.2))
+	draw_string(FONT, Vector2(x + 7.0 * k - 3.5 * k, at.y + 4.0 * k), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color(0.08, 0.06, 0.04))
+	draw_string(FONT, Vector2(x + 18.0 * k, at.y + 4.5 * k), "SABAK ENGINE", HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), Color(1.0, 0.85, 0.5))
+
 func _draw_hud() -> void:
 	# scoreboard
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.4, 1.4))
@@ -197,6 +215,7 @@ func _draw_hud() -> void:
 	draw_rect(Rect2(W - 70, 6, 60, 22), Color(0.05, 0.05, 0.08, 0.9))
 	draw_string(FONT, Vector2(W - 62, 22), "%02d:%02d" % [m, int(clock) % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
 	draw_rect(Rect2(0, H - 24, W, 24), Color(0.05, 0.05, 0.08, 0.92))
+	_sponsor(Vector2(W / 2 - 40, H - 12), 1.0)
 	draw_string(FONT, Vector2(12, H - 7), "مباراة مباشرة  •  LIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1))
 	draw_circle(Vector2(W - 20, H - 12), 4.0, Color(1, 0.1, 0.1, 0.5 + 0.5 * sin(_t * 5.0)))
 	if _flash > 0.0:

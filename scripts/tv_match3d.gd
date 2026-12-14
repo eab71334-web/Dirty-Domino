@@ -133,6 +133,37 @@ func build(s: TVMatch) -> void:
 			for k in 26:
 				var f := _box(Vector3(1.2, 1.6, 0.8), Vector3(rng.randf_range(-L / 2 - 4.0, L / 2 + 4.0), 1.9 + tier * 1.3, z - side * 0.9), Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf_range(0.5, 0.95)))
 				f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# advertising boards along both touchlines and the centre circle: Sabak Engine sponsors the match
+	var board := _mat(Color(0.05, 0.05, 0.08), 0.4)
+	var ad_font := load("res://fonts/DejaVuSans-Bold.ttf")
+	for side in [-1.0, 1.0]:
+		for k in 7:
+			var bx := -L / 2.0 + 8.0 + k * 15.0
+			var bz: float = side * (Wd / 2.0 + 2.2)
+			var bm := _box(Vector3(13.0, 1.0, 0.2), Vector3(bx, 0.5, bz), Color(0.05, 0.05, 0.08))
+			bm.material_override = board
+			var ad := Label3D.new()
+			ad.text = "SABAK ENGINE"
+			ad.font = ad_font
+			ad.font_size = 96
+			ad.pixel_size = 0.0105
+			ad.modulate = Color(1.0, 0.82, 0.4)
+			ad.shaded = false
+			ad.outline_size = 0
+			ad.position = Vector3(bx, 0.52, bz - side * 0.11)
+			ad.rotation.y = 0.0 if side < 0.0 else PI
+			add_child(ad)
+	var cc := Label3D.new()
+	cc.text = "SABAK"
+	cc.font = ad_font
+	cc.font_size = 120
+	cc.pixel_size = 0.02
+	cc.modulate = Color(1, 1, 1, 0.55)
+	cc.shaded = false
+	cc.outline_size = 0
+	cc.rotation.x = -PI / 2.0
+	cc.position = Vector3(0, 0.04, 0)
+	add_child(cc)
 	# players: Sabak footballers in kit
 	var kits := [[Color(0.08, 0.7, 0.22), Color.WHITE, Color(0.08, 0.7, 0.22)], [Color(0.85, 0.1, 0.08), Color(0.06, 0.06, 0.08), Color(0.85, 0.1, 0.08)]]
 	var gks := [[Color(0.95, 0.78, 0.1), Color(0.06, 0.06, 0.08), Color(0.95, 0.78, 0.1)], [Color(0.55, 0.25, 0.75), Color(0.06, 0.06, 0.08), Color(0.55, 0.25, 0.75)]]
