@@ -183,9 +183,9 @@ func _draw_pitch() -> void:
 	draw_circle(ball + Vector2(1, 2), 3.2, Color(0, 0, 0, 0.35))
 	draw_circle(ball, 3.0, Color(1, 1, 1))
 
-const LOGO_PATH := "res://assets/sabak_logo.png"
+const LOGO_PATH := "res://assets/krg_logo.png"
 
-## "Presented by Sabak Engine": the real logo file when it is in the project, otherwise a plain hexagon + wordmark
+## "Presented by KRG": the real logo file when it is in the project, otherwise a KRG badge + the game name
 func _sponsor(at: Vector2, k: float) -> void:
 	draw_string(FONT, at + Vector2(-8, 4) * k, "برعاية", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color(0.8, 0.8, 0.85))
 	var x := at.x + 40.0 * k
@@ -194,12 +194,9 @@ func _sponsor(at: Vector2, k: float) -> void:
 		var h := 18.0 * k
 		draw_texture_rect(tex, Rect2(x, at.y - h / 2.0, h * tex.get_width() / tex.get_height(), h), false)
 		return
-	var pts := PackedVector2Array()
-	for i in 6:
-		pts.append(Vector2(x + 7.0 * k, at.y) + Vector2(cos(TAU * i / 6.0), sin(TAU * i / 6.0)) * 7.0 * k)
-	draw_colored_polygon(pts, Color(1.0, 0.72, 0.2))
-	draw_string(FONT, Vector2(x + 7.0 * k - 3.5 * k, at.y + 4.0 * k), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 * k), Color(0.08, 0.06, 0.04))
-	draw_string(FONT, Vector2(x + 18.0 * k, at.y + 4.5 * k), "SABAK ENGINE", HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), Color(1.0, 0.85, 0.5))
+	draw_rect(Rect2(x, at.y - 8.0 * k, 40.0 * k, 16.0 * k), Color(1.0, 0.72, 0.2))
+	draw_string(FONT, Vector2(x + 4.0 * k, at.y + 5.0 * k), "KRG", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * k), Color(0.08, 0.06, 0.04))
+	draw_string(FONT, Vector2(x + 46.0 * k, at.y + 4.5 * k), "خانة وغش", HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * k), Color(1.0, 0.85, 0.5))
 
 func _draw_hud() -> void:
 	# scoreboard

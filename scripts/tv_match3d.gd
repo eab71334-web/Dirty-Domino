@@ -133,7 +133,7 @@ func build(s: TVMatch) -> void:
 			for k in 26:
 				var f := _box(Vector3(1.2, 1.6, 0.8), Vector3(rng.randf_range(-L / 2 - 4.0, L / 2 + 4.0), 1.9 + tier * 1.3, z - side * 0.9), Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf_range(0.5, 0.95)))
 				f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# advertising boards along both touchlines and the centre circle: Sabak Engine sponsors the match
+	# advertising boards along both touchlines and the centre circle: KRG sponsors the match
 	var board := _mat(Color(0.05, 0.05, 0.08), 0.4)
 	var ad_font := load("res://fonts/DejaVuSans-Bold.ttf")
 	for side in [-1.0, 1.0]:
@@ -143,7 +143,7 @@ func build(s: TVMatch) -> void:
 			var bm := _box(Vector3(13.0, 1.0, 0.2), Vector3(bx, 0.5, bz), Color(0.05, 0.05, 0.08))
 			bm.material_override = board
 			var ad := Label3D.new()
-			ad.text = "SABAK ENGINE"
+			ad.text = "KRG  •  خانة وغش"
 			ad.font = ad_font
 			ad.font_size = 96
 			ad.pixel_size = 0.0105
@@ -154,7 +154,7 @@ func build(s: TVMatch) -> void:
 			ad.rotation.y = 0.0 if side < 0.0 else PI
 			add_child(ad)
 	var cc := Label3D.new()
-	cc.text = "SABAK"
+	cc.text = "KRG"
 	cc.font = ad_font
 	cc.font_size = 120
 	cc.pixel_size = 0.02
