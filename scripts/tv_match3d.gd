@@ -6,7 +6,7 @@ extends Node3D
 
 const L := 105.0
 const Wd := 68.0
-const FACE_DIST := 2.1
+const FACE_DIST := 3.4
 const IDLES := ["standing_still", "fb_hands_on_hips", "fb_shout_instruct", "fb_stretch_side", "fb_lunge_stretch", "fb_hands_on_hips", "fb_clap", "idle"]
 const CELEBS := ["fb_cheer", "fb_fist_pump", "fb_arms_wide", "fb_cheer", "fb_clap"]
 
@@ -138,7 +138,8 @@ func build(s: TVMatch) -> void:
 	cc.rotation.x = -PI / 2.0
 	cc.position = Vector3(0, 0.04, 0)
 	add_child(cc)
-	var kits = [[Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2)], [Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1)]]
+	# Libya wear their 2026 adidas away kit (white / black) because Egypt's Puma home shirt is red
+	var kits = [[Color(0.96, 0.96, 0.97), Color(0.06, 0.06, 0.07), Color(0.96, 0.96, 0.97)], [Color(0.78, 0.06, 0.1), Color(0.78, 0.06, 0.1), Color(0.78, 0.06, 0.1)]]
 	var gks = [[Color(0.95, 0.78, 0.1), Color(0.06, 0.06, 0.08), Color(0.95, 0.78, 0.1)], [Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2)]]
 	for i in 22:
 		var team := i / 11
@@ -151,9 +152,9 @@ func build(s: TVMatch) -> void:
 		if kk == 0:
 			g.dress(team, num, k[0], Color(0.05, 0.05, 0.06), k[0], true)
 		elif team == 0:
-			g.dress(team, num, k[0], Color(0.97, 0.97, 0.97), Color(0.0, 0.36, 0.16))
+			g.dress(team, num, k[0], Color(0.05, 0.05, 0.06), Color(0.82, 0.83, 0.85), false, Color(0.55, 0.57, 0.6), 0.35)
 		else:
-			g.dress(team, num, k[0], Color(0.04, 0.04, 0.05), Color(0.7, 0.05, 0.08))
+			g.dress(team, num, k[0], Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), false, Color(0.55, 0.03, 0.07), 0.6, Color(0.95, 0.95, 0.95))
 		guys.append(g)
 		st.append({"yaw": 0.0 if team == 0 else PI, "idle": "", "next": randf_range(2.0, 6.0)})
 	msim.event.connect(_on_event)
@@ -296,7 +297,7 @@ func _next_cut() -> void:
 		_cut("main", randf_range(6.0, 11.0))
 	elif r < 0.82:
 		_cut("track", randf_range(3.5, 6.0))
-	elif r < 0.93:
+	elif r < 0.88:
 		_cut("low", randf_range(2.8, 4.2))
 	else:
 		_cut("close", randf_range(2.4, 3.2), maxi(msim.owner, 0))
@@ -469,8 +470,8 @@ func _camera(delta: float, b: Vector3) -> void:
 			var fwd := Vector3(sin(yaw), 0, cos(yaw))
 			var side := Vector3(fwd.z, 0, -fwd.x)
 			want_look = gp + Vector3(0, 1.62, 0)
-			want_pos = want_look + fwd * FACE_DIST + side * 0.55
-			fov = 26.0
+			want_pos = want_look + fwd * FACE_DIST + side * 0.7 + Vector3(0, 0.35, 0)
+			fov = 28.0
 		"cer":
 			var cc := _cer_cam()
 			want_pos = cc[0]
@@ -482,8 +483,8 @@ func _camera(delta: float, b: Vector3) -> void:
 			fov = 24.0
 		"low":
 			want_look = Vector3(cx, 1.0, 0)
-			want_pos = Vector3(cx + 12.0, 1.3, 30.0)
-			fov = 28.0
+			want_pos = Vector3(cx + 12.0, 4.2, 30.0)
+			fov = 26.0
 		"goalcam":
 			# elevated camera behind the goal being attacked
 			var end_x := L / 2.0 + 15.0
@@ -987,30 +988,30 @@ func _cer_cam() -> Array:
 				fov = 38.0
 			else:
 				shot += 1
-				pos = Vector3(0, 2.4, 8.0)
-				look = Vector3(0, 1.2, lerpf(-34.0, -12.0, clampf((pt - 4.0) / 8.0, 0.0, 1.0)))
-				fov = 34.0
+				pos = Vector3(0, 6.0, 6.0)
+				look = Vector3(0, 1.0, lerpf(-34.0, -12.0, clampf((pt - 4.0) / 8.0, 0.0, 1.0)))
+				fov = 36.0
 		1, 2:
 			var sgn := -1.0 if ph == 1 else 1.0
 			var f: float = pt / _cer_len[ph]
 			if f < 0.5:
 				shot += 0
 				var px := lerpf(2.0, 15.0, f / 0.5) * sgn
-				pos = Vector3(px, 1.5, -5.5)
-				look = Vector3(px * 0.95, 1.45, -12.0)
-				fov = 30.0
+				pos = Vector3(px, 4.6, 1.5)
+				look = Vector3(px * 0.9, 1.0, -12.0)
+				fov = 34.0
 			else:
 				var ks := [9, 8, 5, 1]
 				var n := int((pt - _cer_len[ph] * 0.5) / 1.6) % ks.size()
 				shot += 1 + n
 				var tgt: Vector3 = lineup[(0 if ph == 1 else 11) + ks[n]]
-				pos = tgt + Vector3(0.7 * sgn, 1.5, 3.4)
-				look = tgt + Vector3(0, 1.28, 0)
-				fov = 30.0
+				pos = tgt + Vector3(0.9 * sgn, 2.6, 5.5)
+				look = tgt + Vector3(0, 1.35, 0)
+				fov = 28.0
 		3:
 			shot += 0
-			pos = Vector3(0, 2.0, 9.0)
-			look = Vector3(0, 1.2, -2.0)
+			pos = Vector3(0, 4.5, 10.0)
+			look = Vector3(0, 1.1, -2.0)
 			fov = 32.0
 		_:
 			shot += 0

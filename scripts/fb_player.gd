@@ -179,6 +179,8 @@ shader_type spatial;
 uniform vec4 base : source_color;
 uniform vec4 trim : source_color;
 uniform vec4 panel : source_color;
+uniform vec4 pat_col : source_color;
+uniform float pat_amt = 0.0;
 varying vec3 lp;
 void vertex() { lp = VERTEX; }
 void fragment() {
@@ -186,6 +188,9 @@ void fragment() {
 	if (abs(lp.x) > 0.205 && lp.y < 1.42) c = panel.rgb;
 	if (lp.y > 1.455) c = trim.rgb;
 	if (lp.y < 0.975) c = trim.rgb;
+	float tri = abs(fract(lp.y * 7.0 + abs(lp.x) * 13.0) - 0.5);
+	float pat = smoothstep(0.18, 0.24, tri) * smoothstep(0.9, 1.35, lp.y) * (1.0 - step(1.42, lp.y));
+	c = mix(c, pat_col.rgb, pat * pat_amt);
 	c *= 0.96 + 0.04 * sin(lp.y * 180.0);
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
@@ -216,7 +221,7 @@ static func crest(team: int) -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 ## number on the back, crest and KRG sponsor on the chest, collar / hem / side panels on the shirt
-func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk := false) -> void:
+func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk := false, pat_col := Color(0, 0, 0), pat_amt := 0.0, num_col := Color(-1, 0, 0)) -> void:
 	var skels := model.find_children("*", "Skeleton3D", true, false)
 	if skels.is_empty():
 		return
@@ -231,6 +236,8 @@ func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk :
 			sm.set_shader_parameter("base", shirt)
 			sm.set_shader_parameter("trim", trim)
 			sm.set_shader_parameter("panel", panel)
+			sm.set_shader_parameter("pat_col", pat_col)
+			sm.set_shader_parameter("pat_amt", pat_amt)
 			mi.set_surface_override_material(1, sm)
 	var bi := skel.find_bone("spine01")
 	if bi < 0:
@@ -246,7 +253,7 @@ func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk :
 	num.font = font
 	num.font_size = 90
 	num.pixel_size = 0.0036
-	num.modulate = trim if not gk else Color.WHITE
+	num.modulate = (num_col if num_col.r >= 0.0 else trim) if not gk else Color.WHITE
 	num.shaded = false
 	num.outline_size = 0
 	num.position = Vector3(0, 1.28, -0.125) - origin
