@@ -922,12 +922,7 @@ func _ceremony(delta: float) -> void:
 		elif ph <= 2:
 			g.position = slot
 			yaw = 0.0
-			if pt > _cer_len[ph] - 2.0 and (ph - 1) == team:
-				g.play("fb_clap")
-			elif pt > _cer_len[ph] - 2.0 and (ph - 1) != team:
-				g.play("fb_clap")
-			else:
-				g.play("standing_still")
+			g.play("standing_still")
 		elif ph == 3:
 			g.position = slot
 			if k == 8:
