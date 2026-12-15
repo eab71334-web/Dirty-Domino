@@ -173,3 +173,104 @@ func unfreeze() -> void:
 	cur = ""
 	_lock = 0.0
 	play("standing_still", 1.0, 0.2, true)
+
+const SHIRT_SHADER := """
+shader_type spatial;
+uniform vec4 base : source_color;
+uniform vec4 trim : source_color;
+uniform vec4 panel : source_color;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	vec3 c = base.rgb;
+	if (abs(lp.x) > 0.205 && lp.y < 1.42) c = panel.rgb;
+	if (lp.y > 1.455) c = trim.rgb;
+	if (lp.y < 0.975) c = trim.rgb;
+	c *= 0.96 + 0.04 * sin(lp.y * 180.0);
+	ALBEDO = c;
+	ROUGHNESS = 0.9;
+}
+"""
+static var _shirt_sh: Shader
+
+static func crest(team: int) -> ImageTexture:
+	var im := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var c := Color(0, 0, 0, 0)
+			var d := Vector2(x - 15.5, y - 15.5)
+			if team == 0:   # Libya: shield with the flag bands and a white crescent
+				if absf(d.x) < 13.0 and y > 3 and y < 30 - int(absf(d.x) * 0.5):
+					c = Color(0.9, 0.1, 0.12) if y < 11 else (Color(0.04, 0.04, 0.04) if y < 21 else Color(0.0, 0.55, 0.22))
+					if d.length() < 5.5 and (d - Vector2(2.2, 0)).length() > 4.6:
+						c = Color.WHITE
+					if absf(absf(d.x) - 13.0) < 1.2:
+						c = Color.WHITE
+			else:           # Egypt: gold ring, black and red centre
+				var r := d.length()
+				if r < 14.5:
+					c = Color(0.85, 0.65, 0.12) if r > 11.0 else (Color(0.8, 0.07, 0.12) if y < 15 else Color(0.06, 0.06, 0.06))
+					if r < 5.0:
+						c = Color(0.9, 0.72, 0.2)
+			im.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(im)
+
+## number on the back, crest and KRG sponsor on the chest, collar / hem / side panels on the shirt
+func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk := false) -> void:
+	var skels := model.find_children("*", "Skeleton3D", true, false)
+	if skels.is_empty():
+		return
+	var skel := skels[0] as Skeleton3D
+	if _shirt_sh == null:
+		_shirt_sh = Shader.new()
+		_shirt_sh.code = SHIRT_SHADER
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh is ArrayMesh and mi.mesh.get_surface_count() >= 4:
+			var sm := ShaderMaterial.new()
+			sm.shader = _shirt_sh
+			sm.set_shader_parameter("base", shirt)
+			sm.set_shader_parameter("trim", trim)
+			sm.set_shader_parameter("panel", panel)
+			mi.set_surface_override_material(1, sm)
+	var bi := skel.find_bone("spine01")
+	if bi < 0:
+		return
+	var att := BoneAttachment3D.new()
+	att.bone_name = "spine01"
+	skel.add_child(att)
+	var origin := Vector3(0, 1.298, -0.051)
+	var font := load("res://fonts/DejaVuSans-Bold.ttf")
+	var num := Label3D.new()
+	num.visible = number >= 0
+	num.text = str(number)
+	num.font = font
+	num.font_size = 90
+	num.pixel_size = 0.0036
+	num.modulate = trim if not gk else Color.WHITE
+	num.shaded = false
+	num.outline_size = 0
+	num.position = Vector3(0, 1.28, -0.125) - origin
+	num.rotation.y = PI
+	att.add_child(num)
+	if team >= 0:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.075, 0.075)
+		q.mesh = qm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = crest(team)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		q.material_override = mat
+		q.position = Vector3(0.09, 1.36, 0.185) - origin
+		att.add_child(q)
+	var sp := Label3D.new()
+	sp.text = "KRG"
+	sp.font = font
+	sp.font_size = 70
+	sp.pixel_size = 0.0022
+	sp.modulate = trim if not gk else Color.WHITE
+	sp.shaded = false
+	sp.outline_size = 0
+	sp.position = Vector3(-0.02, 1.2, 0.192) - origin
+	att.add_child(sp)

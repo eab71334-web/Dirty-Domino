@@ -17,6 +17,9 @@ var replay_text := "إعادة"
 var ticker := ""
 var _tick_t := 0.0
 var _flash := 0.0
+var var_t := 0.0
+var var_title := "VAR"
+var var_sub := ""
 var _flash_sub := ""
 var caption := ""
 var _cap_t := 0.0
@@ -39,6 +42,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_tick_t = maxf(0.0, _tick_t - delta)
 	_flash = maxf(0.0, _flash - delta)
+	var_t = maxf(0.0, var_t - delta)
 	_cap_t = maxf(0.0, _cap_t - delta)
 	_say_gap = maxf(0.0, _say_gap - delta)
 	if not replay:
@@ -126,6 +130,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			say("بطاقة صفراء")
 			_speak("بطاقة صفراء لـ%s" % who, true, 3.0)
 		"penalty":
+			var_check("VAR", "مراجعة ركلة الجزاء... صحيحة", 3.5)
 			say("ركلة جزاء!")
 			_speak("ركلة جزاء لـ%s!" % team_name, true, 3.0)
 		"corner":
@@ -230,8 +235,24 @@ func _draw_hud() -> void:
 		var ck := minf(_cap_t * 3.0, 1.0)
 		draw_rect(Rect2(40, H - 52, W - 80, 26), Color(0.0, 0.0, 0.0, 0.62 * ck))
 		draw_string(FONT, Vector2(46, H - 33), caption, HORIZONTAL_ALIGNMENT_CENTER, W - 92, 14, Color(1, 1, 1, ck))
+	_draw_var()
 	if _flash > 0.0 and not replay:
 		var k2 := minf(_flash / 3.6 * 3.0, 1.0)
 		draw_rect(Rect2(0, H / 2 - 38, W, 76), Color(0, 0, 0, 0.6 * k2))
 		draw_string(FONT, Vector2(0, H / 2 + 8), "جــــــوووول!", HORIZONTAL_ALIGNMENT_CENTER, W, 44, Color(1, 0.9, 0.2, k2))
 		draw_string(FONT, Vector2(0, H / 2 + 30), _flash_sub, HORIZONTAL_ALIGNMENT_CENTER, W, 17, Color(1, 1, 1, k2))
+
+func var_check(title: String, sub: String, t: float) -> void:
+	var_title = title
+	var_sub = sub
+	var_t = t
+
+func _draw_var() -> void:
+	if var_t <= 0.0:
+		return
+	var r := Rect2(W / 2.0 - 100.0, 58.0, 200.0, 34.0)
+	draw_rect(r, Color(0.04, 0.05, 0.1, 0.92))
+	draw_rect(r, Color(1.0, 0.85, 0.2), false, 1.0)
+	draw_rect(Rect2(r.position, Vector2(40, 34)), Color(1.0, 0.85, 0.2))
+	draw_string(FONT, r.position + Vector2(5, 23), "VAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.08))
+	draw_string(FONT, r.position + Vector2(48, 21), var_sub, HORIZONTAL_ALIGNMENT_LEFT, 148, 13, Color.WHITE)

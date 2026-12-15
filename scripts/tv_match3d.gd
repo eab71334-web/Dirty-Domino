@@ -30,6 +30,13 @@ var _rep_f := 0.0
 var _goal_t := -1.0
 var _goal_team := 0
 var _goal_i := 0
+var _exc := 0.0
+var crowd_mat: ShaderMaterial
+var offs: Array = []       # referee, 2 linesmen, 2 coaches
+var _off_st: Array = []
+var _card_t := 0.0
+var card_mesh: MeshInstance3D
+var _var_cancel := false
 
 func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -100,9 +107,8 @@ func build(s: TVMatch) -> void:
 		for tier in 5:
 			var z: float = side * (Wd / 2 + 6.0 + tier * 3.0)
 			_box(Vector3(L + 10.0, 1.2, 3.0), Vector3(0, 0.6 + tier * 1.3, z), Color(0.25, 0.25, 0.3))
-			for k in 26:
-				var f := _box(Vector3(1.2, 1.6, 0.8), Vector3(rng.randf_range(-L / 2 - 4.0, L / 2 + 4.0), 1.9 + tier * 1.3, z - side * 0.9), Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf_range(0.5, 0.95)))
-				f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crowd()
+	_extras()
 	# advertising boards along both touchlines and the centre circle: KRG sponsors the match
 	var board := _mat(Color(0.05, 0.05, 0.08), 0.4)
 	var ad_font := load("res://fonts/DejaVuSans-Bold.ttf")
@@ -142,9 +148,18 @@ func build(s: TVMatch) -> void:
 		var g := FBPlayer.new()
 		add_child(g)
 		g.setup(i % 4, k[0], k[1], 1.0, k[2])
+		var kk: int = i % 11
+		var num: int = [1, 2, 5, 4, 3, 6, 8, 10, 7, 9, 11][kk]
+		if kk == 0:
+			g.dress(team, num, k[0], Color(0.05, 0.05, 0.06), k[0], true)
+		elif team == 0:
+			g.dress(team, num, k[0], Color(0.97, 0.97, 0.97), Color(0.0, 0.36, 0.16))
+		else:
+			g.dress(team, num, k[0], Color(0.04, 0.04, 0.05), Color(0.7, 0.05, 0.08))
 		guys.append(g)
 		st.append({"yaw": 0.0 if team == 0 else PI, "idle": "", "next": randf_range(2.0, 6.0)})
 	msim.event.connect(_on_event)
+	_officials()
 	ball_n = MeshInstance3D.new()
 	var bs := SphereMesh.new()
 	bs.radius = 0.22
@@ -195,6 +210,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 		"clear":
 			_clip(d.i, "fb_kick_r")
 		"shot":
+			_exc = maxf(_exc, 0.25)
 			var i2: int = d.i
 			_facing_to(i2, Vector3(msim.dir[msim.pl[i2].team] * L / 2.0, 0, 0))
 			_clip(i2, "fb_volley" if randf() < 0.2 else ("fb_kick_l" if randf() < 0.25 else "fb_kick_r"))
@@ -206,6 +222,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			var left := Vector2(cos(yaw), -sin(yaw))
 			_clip(gi, "fb_gk_dive_l" if left.y * d.side > 0.0 else "fb_gk_dive_r", 1.15)
 		"save":
+			_exc = maxf(_exc, 0.4)
 			if msim.owner == d.i:
 				_clip(d.i, "fb_gk_catch")
 			_cut("close", 2.4, d.i)
@@ -224,6 +241,9 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			_cut("close", 2.6, d.victim)
 		"card":
 			_cut("close", 2.8, d.i)
+			_card_t = 2.6
+			card_mesh.visible = true
+			(offs[0] as FBPlayer).play("fb_fist_pump", 1.0, 0.1, true)
 		"penalty":
 			_cut("goalcam", 6.0, d.get("i", msim.restart.get("taker", 10)))
 		"corner":
@@ -235,6 +255,7 @@ func _on_event(kind: String, d: Dictionary) -> void:
 			else:
 				_cut("main", 4.0)
 		"goal":
+			_exc = 1.0
 			_goal_team = d.team
 			_goal_i = d.i
 			_goal_t = 4.2
@@ -279,9 +300,15 @@ func _process(delta: float) -> void:
 	var b := Vector3(msim.ball.x, 0.22 + msim.bz, msim.ball.y) if not replaying else ball_n.position
 	if not replaying:
 		ball_n.position = b
+	_exc = maxf(0.0, _exc - delta * (0.12 if _goal_t > 0.0 or replaying else 0.3))
+	if crowd_mat != null:
+		crowd_mat.set_shader_parameter("excite", _exc)
+	_animate_officials(delta)
 	_mode_t -= delta
 	if OS.has_environment("TVMODE"):
 		mode = OS.get_environment("TVMODE")
+		if OS.has_environment("TVFOCUS"):
+			focus_i = int(OS.get_environment("TVFOCUS"))
 		_mode_t = 99.0
 	if _mode_t <= 0.0 and not replaying and _goal_t < 0.0:
 		_next_cut()
@@ -350,6 +377,8 @@ func _start_replay() -> void:
 		return
 	replaying = true
 	sim.replay = true
+	_var_cancel = randf() < 0.12
+	sim.var_check("VAR", "مراجعة لقطة الهدف...", 9.0)
 	_rep_f = float(maxi(0, rec.size() - 150))
 	_cut("main", 99.0, _goal_i)
 	cam_mode_prev = ""
@@ -385,6 +414,12 @@ func _end_replay() -> void:
 		(guys[i] as FBPlayer).unfreeze()
 	msim.hold_goal = false
 	msim.wait = 1.2
+	if _var_cancel and msim.score[_goal_team] > 0:
+		msim.score[_goal_team] -= 1
+		sim.var_check("VAR", "الهدف ملغي - تسلل", 4.0)
+		sim._speak("حكم الفيديو يلغي الهدف بداعي التسلل", true, 4.0)
+	else:
+		sim.var_check("VAR", "الهدف صحيح", 3.0)
 	_cut("main", 5.0)
 
 # ------------------------------------------------------------------ camera director
@@ -441,3 +476,203 @@ func _net_mat() -> StandardMaterial3D:
 	var m := _mat(Color(0.9, 0.9, 0.9, 0.18), 1.0)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+# ------------------------------------------------------------------ crowd, stadium extras, officials
+
+const CROWD_SHADER := """
+shader_type spatial;
+uniform float excite = 0.0;
+varying vec3 col;
+void vertex() {
+	vec3 w = MODEL_MATRIX[3].xyz;
+	float ph = fract(sin(dot(w.xz, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+	float j = abs(sin(TIME * (5.0 + ph * 0.5) + ph));
+	VERTEX.y += j * 0.5 * excite + sin(TIME * 1.3 + ph) * 0.015;
+	col = COLOR.rgb;
+}
+void fragment() { ALBEDO = col; ROUGHNESS = 0.95; }
+"""
+
+func _fan_color(rng: RandomNumberGenerator, x: float) -> Color:
+	var r := rng.randf()
+	var green := 0.1 + clampf(-x / 35.0, 0.0, 1.0) * 0.7
+	var red := 0.1 + clampf(x / 35.0, 0.0, 1.0) * 0.7
+	if r < green:
+		return Color(0.0, rng.randf_range(0.4, 0.6), 0.2)
+	if r < green + red:
+		return Color(rng.randf_range(0.7, 0.9), 0.06, 0.1)
+	var o := [Color(0.95, 0.95, 0.95), Color(0.1, 0.1, 0.12), Color(0.2, 0.3, 0.55), Color(0.6, 0.6, 0.62), Color(0.85, 0.7, 0.2)]
+	return o[rng.randi() % o.size()]
+
+func _crowd() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var spots: Array = []
+	for side in [-1.0, 1.0]:
+		for tier in 5:
+			var top := 1.2 + tier * 1.3
+			var z: float = side * (Wd / 2 + 5.1 + tier * 3.0)
+			var x := -L / 2.0 - 4.0
+			while x < L / 2.0 + 4.0:
+				if rng.randf() < 0.9:
+					spots.append(Vector3(x + rng.randf_range(-0.2, 0.2), top, z + rng.randf_range(-0.3, 0.3)))
+				x += 1.1
+	for sx in [-1.0, 1.0]:
+		for tier in 5:
+			var top2 := 1.2 + tier * 1.3
+			var x2: float = sx * (L / 2 + 8.0 + tier * 3.0)
+			_box(Vector3(3.0, 1.2, Wd + 8.0), Vector3(x2, 0.6 + tier * 1.3, 0), Color(0.25, 0.25, 0.3))
+			var zz := -Wd / 2.0 - 2.0
+			while zz < Wd / 2.0 + 2.0:
+				if rng.randf() < 0.9:
+					spots.append(Vector3(x2 - sx * 0.9 + rng.randf_range(-0.3, 0.3), top2, zz + rng.randf_range(-0.2, 0.2)))
+				zz += 1.2
+	var sh := Shader.new()
+	sh.code = CROWD_SHADER
+	crowd_mat = ShaderMaterial.new()
+	crowd_mat.shader = sh
+	var body := MultiMesh.new()
+	var head := MultiMesh.new()
+	for mm in [body, head]:
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.instance_count = spots.size()
+	var cm := CapsuleMesh.new()
+	cm.radius = 0.3
+	cm.height = 1.1
+	cm.radial_segments = 6
+	cm.rings = 2
+	body.mesh = cm
+	var sm := SphereMesh.new()
+	sm.radius = 0.2
+	sm.height = 0.4
+	sm.radial_segments = 6
+	sm.rings = 3
+	head.mesh = sm
+	var skins := [Color(0.85, 0.65, 0.5), Color(0.7, 0.5, 0.36), Color(0.55, 0.38, 0.26), Color(0.9, 0.72, 0.58)]
+	for i in spots.size():
+		var sp: Vector3 = spots[i]
+		body.set_instance_transform(i, Transform3D(Basis(), sp + Vector3(0, 0.55, 0)))
+		body.set_instance_color(i, _fan_color(rng, sp.x))
+		head.set_instance_transform(i, Transform3D(Basis(), sp + Vector3(0, 1.25, 0)))
+		head.set_instance_color(i, skins[rng.randi() % skins.size()])
+	for mm in [body, head]:
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = crowd_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+func _emit_mat(c: Color) -> StandardMaterial3D:
+	var m := _mat(c, 0.5)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 2.0
+	return m
+
+func _extras() -> void:
+	# floodlight towers at the four corners
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var tx: float = sx * (L / 2 + 20.0)
+			var tz: float = sz * (Wd / 2 + 24.0)
+			_box(Vector3(1.0, 30.0, 1.0), Vector3(tx, 15.0, tz), Color(0.35, 0.35, 0.4))
+			var lamp := _box(Vector3(9.0, 4.5, 0.8), Vector3(tx, 31.0, tz), Color(1, 1, 0.9))
+			lamp.material_override = _emit_mat(Color(1.0, 0.97, 0.85))
+			lamp.look_at_from_position(lamp.position, Vector3(0, 0, 0), Vector3.UP)
+	# corner flags
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_box(Vector3(0.05, 1.5, 0.05), Vector3(sx * L / 2, 0.75, sz * Wd / 2), Color(0.95, 0.95, 0.95))
+			_box(Vector3(0.35, 0.25, 0.02), Vector3(sx * L / 2 - sx * 0.2, 1.35, sz * Wd / 2), Color(0.95, 0.75, 0.1))
+	# technical areas: dugouts on the far touchline
+	for sx in [-1.0, 1.0]:
+		var dx: float = sx * 13.0
+		var dz := -(Wd / 2.0 + 3.4)
+		_box(Vector3(9.0, 0.5, 1.0), Vector3(dx, 0.45, dz - 0.6), Color(0.1, 0.1, 0.12))
+		_box(Vector3(9.0, 1.9, 0.15), Vector3(dx, 1.0, dz - 1.3), Color(0.15, 0.17, 0.2))
+		_box(Vector3(9.4, 0.15, 2.4), Vector3(dx, 2.0, dz - 0.3), Color(0.2, 0.22, 0.26))
+	# fourth official's board and the tunnel
+	_box(Vector3(2.0, 1.2, 0.1), Vector3(0, 0.8, -(Wd / 2.0 + 2.0)), Color(0.9, 0.5, 0.05))
+	_box(Vector3(8.0, 3.2, 3.0), Vector3(0, 1.6, -(Wd / 2.0 + 5.4)), Color(0.04, 0.04, 0.05))
+	# big screen behind one goal
+	var scr := _box(Vector3(18.0, 7.0, 0.4), Vector3(L / 2.0 + 26.5, 14.0, 0), Color(0.02, 0.03, 0.06))
+	scr.material_override = _emit_mat(Color(0.05, 0.15, 0.4))
+
+func _mk_person(model_idx: int, c: Color, trim: Color, pos: Vector3) -> FBPlayer:
+	var g := FBPlayer.new()
+	add_child(g)
+	g.setup(model_idx, c, Color(0.05, 0.05, 0.06), 1.0, Color(0.05, 0.05, 0.06))
+	g.position = pos
+	return g
+
+func _officials() -> void:
+	var neon := Color(0.85, 0.92, 0.1)
+	var orange := Color(0.95, 0.45, 0.08)
+	var suit := Color(0.07, 0.07, 0.1)
+	var ref := _mk_person(3, neon, Color.BLACK, Vector3(0, 0, 8))
+	var la := _mk_person(1, orange, Color.BLACK, Vector3(-20, 0, -(Wd / 2.0 + 0.9)))
+	var lb := _mk_person(2, orange, Color.BLACK, Vector3(20, 0, Wd / 2.0 + 0.9))
+	var ca := _mk_person(0, suit, suit, Vector3(-13, 0, -(Wd / 2.0 + 2.2)))
+	var cb := _mk_person(1, suit, suit, Vector3(13, 0, -(Wd / 2.0 + 2.2)))
+	ref.dress(-1, -1, neon, Color.BLACK, neon)
+	offs = [ref, la, lb, ca, cb]
+	for o in offs:
+		_off_st.append({"yaw": 0.0, "next": randf_range(2.0, 5.0), "idle": ""})
+	ca.rotation.y = 0.0
+	cb.rotation.y = 0.0
+	(ca as FBPlayer).play("fb_shout_instruct", 1.0, 0.1, true)
+	(cb as FBPlayer).play("fb_hands_on_hips", 1.0, 0.1, true)
+	card_mesh = MeshInstance3D.new()
+	var qm := BoxMesh.new()
+	qm.size = Vector3(0.14, 0.2, 0.01)
+	card_mesh.mesh = qm
+	card_mesh.material_override = _mat(Color(1.0, 0.85, 0.0), 0.5)
+	card_mesh.position = Vector3(0.3, 2.35, 0.1)
+	card_mesh.visible = false
+	ref.add_child(card_mesh)
+
+func _move_off(i: int, target: Vector3, delta: float, maxv: float) -> void:
+	var g: FBPlayer = offs[i]
+	var d: Dictionary = _off_st[i]
+	var v := target - g.position
+	v.y = 0.0
+	var sp := minf(v.length() * 1.2, maxv)
+	g.tick(delta)
+	if sp > 0.05:
+		g.position += v.normalized() * sp * delta
+	if not g.busy():
+		if sp > 3.4:
+			g.play("run", clampf(sp / 5.2, 0.8, 1.4))
+			d.yaw = atan2(v.x, v.z)
+		elif sp > 0.9:
+			g.play("walk", clampf(sp / 1.6, 0.7, 1.4))
+			d.yaw = atan2(v.x, v.z)
+		else:
+			g.play("standing_still")
+	g.rotation.y = lerp_angle(g.rotation.y, d.yaw, minf(1.0, delta * 8.0))
+
+func _animate_officials(delta: float) -> void:
+	if offs.is_empty():
+		return
+	var b := Vector3(msim.ball.x, 0, msim.ball.y)
+	var sx := 1.0 if msim.bv.x >= 0.0 else -1.0
+	var rt := Vector3(clampf(b.x - sx * 7.0, -L / 2 + 8.0, L / 2 - 8.0), 0, clampf(b.z * 0.5 + 9.0, -20.0, 20.0))
+	if absf(b.z) > 14.0:
+		rt.z = -signf(b.z) * 9.0 + b.z * 0.4
+	_move_off(0, rt, delta, 6.0)
+	_move_off(1, Vector3(clampf(b.x, -L / 2.0, 0.0), 0, -(Wd / 2.0 + 0.9)), delta, 6.0)
+	_move_off(2, Vector3(clampf(b.x, 0.0, L / 2.0), 0, Wd / 2.0 + 0.9), delta, 6.0)
+	for i in [3, 4]:
+		var g: FBPlayer = offs[i]
+		g.tick(delta)
+		if not g.busy():
+			var d: Dictionary = _off_st[i]
+			d.next -= delta
+			if d.next <= 0.0 or g.cur == "":
+				g.play(["fb_shout_instruct", "fb_hands_on_hips", "fb_clap", "fb_hands_on_hips"][randi() % 4])
+				d.next = randf_range(4.0, 8.0)
+	if _card_t > 0.0:
+		_card_t -= delta
+		if _card_t <= 0.0:
+			card_mesh.visible = false
