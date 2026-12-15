@@ -158,3 +158,18 @@ func _kit_cut(mi: MeshInstance3D) -> void:
 		nm.surface_set_material(nm.get_surface_count() - 1, e[2])
 	mi.mesh = nm
 	mi.set_meta("socks", true)
+
+## replay support: hold a clip at an exact time
+func freeze(clip: String, pos: float) -> void:
+	if ap == null or clip == "" or not ap.has_animation(clip):
+		return
+	if cur != clip:
+		cur = clip
+		ap.play(clip, 0.0)
+	ap.pause()
+	ap.seek(pos, true)
+
+func unfreeze() -> void:
+	cur = ""
+	_lock = 0.0
+	play("standing_still", 1.0, 0.2, true)

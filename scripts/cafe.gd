@@ -1215,7 +1215,6 @@ func _props() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	tv_match = TVMatch.new()
-	tv_match.overlay_only = true
 	var view3d := TVMatch3D.new()
 	vp.add_child(view3d)
 	tv_match.name = "Sim"

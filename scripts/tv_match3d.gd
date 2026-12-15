@@ -1,95 +1,35 @@
 class_name TVMatch3D
 extends Node3D
-## 3D broadcast view of the TVMatch simulation: low-poly stadium, pitch, players with a
-## running bob, ball, and a side-line camera that follows the ball. Lives in its own world
-## inside the TV's SubViewport.
+## 3D broadcast view of the FBSim match: stadium, Sabak footballers with a clip per situation, a ball,
+## a camera director (tactical wide, sideline tracking, face close-ups, behind-the-goal, low angle)
+## and goal replays from several angles.
 
 const L := 105.0
 const Wd := 68.0
-
-var sim: TVMatch
-var cam: Camera3D
-var ball_n: MeshInstance3D
-var guys: Array = []
-var _cx := 0.0
-var _cz := 0.0
-# broadcast director: wide / medium / face close-up / low sideline / behind the goal
-var mode := "wide"
-var _mode_t := 6.0
-var focus_i := 0
-var last_shooter := -1
-var _shake := 0.0
-var cam_mode_prev := ""
-var _look := Vector3.ZERO
 const FACE_DIST := 2.1
-var st: Array = []
-var scorer := -1
-var _prev_holder := -1
 const IDLES := ["standing_still", "fb_hands_on_hips", "fb_shout_instruct", "fb_stretch_side", "fb_lunge_stretch", "fb_hands_on_hips", "fb_clap", "idle"]
 const CELEBS := ["fb_cheer", "fb_fist_pump", "fb_arms_wide", "fb_cheer", "fb_clap"]
 
-func _is_gk(i: int) -> bool:
-	return i == 0 or i == 10
-
-func _face(i: int, target: Vector3) -> void:
-	var g: Node3D = guys[i]
-	var d := target - g.position
-	st[i].yaw = atan2(d.x, d.z)
-
-func _cut(m: String, t: float) -> void:
-	mode = m
-	_mode_t = t
-	_shake = randf() * 10.0
-
-func _next_cut() -> void:
-	var r := randf()
-	focus_i = sim.holder
-	if r < 0.42:
-		_cut("wide", randf_range(5.0, 9.0))
-	elif r < 0.66:
-		_cut("medium", randf_range(3.5, 6.0))
-	elif r < 0.86:
-		_cut("close", randf_range(2.5, 3.8))
-	else:
-		_cut("low", randf_range(3.0, 5.0))
-
-func _on_kick(i: int, kind: String) -> void:
-	last_shooter = i
-	if kind == "shot" and randf() < 0.55:
-		focus_i = i
-		_cut("goalmouth", 2.6)
-	var g: FBPlayer = guys[i]
-	var goal_x: float = L / 2.0 if sim.pl[i].team == 0 else -L / 2.0
-	var aim := Vector3(goal_x, 0, 0) if kind == "shot" else _to3(sim.pl[sim._target].p) if sim._target >= 0 else g.position
-	_face(i, aim)
-	var clip := "fb_pass_r" if kind == "pass" else ("fb_volley" if randf() < 0.25 else "fb_kick_r")
-	if kind == "pass" and randf() < 0.4:
-		clip = "fb_pass_l"
-	if kind == "shot" and randf() < 0.2:
-		clip = "fb_kick_l"
-	g.play(clip, 1.0, 0.1, true)
-	if kind == "shot":
-		var gk := 10 if sim.pl[i].team == 0 else 0
-		st[gk].dive_t = 0.25
-		var loc: Vector3 = (guys[gk] as Node3D).basis.inverse() * (_to3(sim.ball) - (guys[gk] as Node3D).position)
-		var aimz := clampf(randf_range(-0.5, 0.5), -1.0, 1.0)
-		st[gk].dive = "fb_gk_dive_l" if (aimz + loc.x * 0.05) > 0.0 else "fb_gk_dive_r"
-
-func _on_out(i: int) -> void:
-	_face(i, Vector3(0, 0, 0))
-	(guys[i] as FBPlayer).play("fb_throw_in", 1.0, 0.12, true)
-
-func _on_tackle(i: int) -> void:
-	if randf() < 0.6:
-		focus_i = i
-		_cut("medium", 3.0)
-	var g: FBPlayer = guys[i]
-	if g.busy():
-		return
-	_face(i, _to3(sim.ball))
-	g.play("fb_slide_tackle", 1.2, 0.1, true)
-	if sim.holder >= 0 and randf() < 0.3:
-		(guys[sim.holder] as FBPlayer).play("fb_fall", 1.1, 0.1, true)
+var sim: TVMatch
+var msim: FBSim
+var cam: Camera3D
+var ball_n: MeshInstance3D
+var guys: Array = []
+var st: Array = []
+var _cx := 0.0
+var mode := "main"
+var _mode_t := 6.0
+var focus_i := 0
+var _shake := 0.0
+var cam_mode_prev := ""
+var _look := Vector3.ZERO
+var _rec_t := 0.0
+var rec: Array = []
+var replaying := false
+var _rep_f := 0.0
+var _goal_t := -1.0
+var _goal_team := 0
+var _goal_i := 0
 
 func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -107,13 +47,9 @@ func _box(size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func _to3(p: Vector2) -> Vector3:
-	var u := (p.x - TVMatch.PAD.x) / (TVMatch.W - 2.0 * TVMatch.PAD.x)
-	var v := (p.y - TVMatch.PAD.y) / (TVMatch.H - 2.0 * TVMatch.PAD.y)
-	return Vector3((u - 0.5) * L, 0.0, (v - 0.5) * Wd)
-
 func build(s: TVMatch) -> void:
 	sim = s
+	msim = s.m
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.03, 0.05, 0.1)
@@ -198,25 +134,17 @@ func build(s: TVMatch) -> void:
 	cc.rotation.x = -PI / 2.0
 	cc.position = Vector3(0, 0.04, 0)
 	add_child(cc)
-	# players: Sabak footballers in kit
-	# Libya: green shirt/shorts/socks with white trim; Egypt: red shirt/shorts/socks with black trim (official home kits)
-	var kits := [[Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2)], [Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1)]]
-	var gks := [[Color(0.95, 0.78, 0.1), Color(0.06, 0.06, 0.08), Color(0.95, 0.78, 0.1)], [Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2)]]
-	for i in sim.pl.size():
-		var team: int = sim.pl[i].team
-		var k: Array = gks[team] if _is_gk(i) else kits[team]
+	var kits = [[Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2), Color(0.0, 0.45, 0.2)], [Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1), Color(0.8, 0.07, 0.1)]]
+	var gks = [[Color(0.95, 0.78, 0.1), Color(0.06, 0.06, 0.08), Color(0.95, 0.78, 0.1)], [Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2), Color(0.1, 0.12, 0.2)]]
+	for i in 22:
+		var team := i / 11
+		var k: Array = gks[team] if i % 11 == 0 else kits[team]
 		var g := FBPlayer.new()
 		add_child(g)
-		g.setup(i, k[0], k[1], 1.0, k[2])
+		g.setup(i % 4, k[0], k[1], 1.0, k[2])
 		guys.append(g)
-		st.append({"yaw": 0.0 if team == 0 else PI, "idle": "", "next": randf_range(2.0, 6.0), "dive_t": -1.0, "dive": ""})
-	sim.kicked.connect(_on_kick)
-	sim.ball_out.connect(_on_out)
-	sim.tackle.connect(_on_tackle)
-	sim.goal.connect(func(team: int) -> void:
-		scorer = team
-		focus_i = last_shooter if last_shooter >= 0 else sim.holder
-		_cut("close", 3.2))
+		st.append({"yaw": 0.0 if team == 0 else PI, "idle": "", "next": randf_range(2.0, 6.0)})
+	msim.event.connect(_on_event)
 	ball_n = MeshInstance3D.new()
 	var bs := SphereMesh.new()
 	bs.radius = 0.22
@@ -225,122 +153,287 @@ func build(s: TVMatch) -> void:
 	ball_n.material_override = _mat(Color.WHITE, 0.4)
 	add_child(ball_n)
 	cam = Camera3D.new()
-	cam.fov = 38.0
+	cam.fov = 30.0
 	add_child(cam)
-	cam.position = Vector3(0, 30.0, 52.0)
-	cam.look_at(Vector3.ZERO, Vector3.UP)
+	cam.position = Vector3(0, 13.0, 42.0)
+	cam.look_at(Vector3(0, 0, 4), Vector3.UP)
+
+func _p3(i: int) -> Vector3:
+	var q: Vector2 = msim.pl[i].pos
+	return Vector3(q.x, 0.0, q.y)
+
+func _facing_to(i: int, target: Vector3) -> void:
+	var d := target - _p3(i)
+	st[i].yaw = atan2(d.x, d.z)
+
+func _clip(i: int, name: String, spd := 1.0) -> void:
+	(guys[i] as FBPlayer).play(name, spd, 0.1, true)
+
+# ------------------------------------------------------------------ events -> clips and cuts
+
+func _cut(m: String, t: float, who := -1) -> void:
+	mode = m
+	_mode_t = t
+	if who >= 0:
+		focus_i = who
+	_shake = randf() * 10.0
+
+func _on_event(kind: String, d: Dictionary) -> void:
+	if replaying:
+		return
+	match kind:
+		"pass":
+			var i: int = d.i
+			var typ: String = msim.restart.get("type", "")
+			_facing_to(i, _p3(d.to))
+			if typ == "throwin" and msim.state == "play" and (guys[i] as FBPlayer).cur != "fb_throw_in":
+				_clip(i, "fb_throw_in")
+			elif d.lofted:
+				_clip(i, "fb_kick_r" if randf() < 0.7 else "fb_kick_l")
+			else:
+				_clip(i, "fb_pass_r" if randf() < 0.6 else "fb_pass_l")
+		"clear":
+			_clip(d.i, "fb_kick_r")
+		"shot":
+			var i2: int = d.i
+			_facing_to(i2, Vector3(msim.dir[msim.pl[i2].team] * L / 2.0, 0, 0))
+			_clip(i2, "fb_volley" if randf() < 0.2 else ("fb_kick_l" if randf() < 0.25 else "fb_kick_r"))
+			if not d.penalty and d.dist < 30.0 and randf() < 0.5:
+				_cut("goalcam", 2.8, i2)
+		"dive":
+			var gi: int = d.i
+			var yaw: float = st[gi].yaw
+			var left := Vector2(cos(yaw), -sin(yaw))
+			_clip(gi, "fb_gk_dive_l" if left.y * d.side > 0.0 else "fb_gk_dive_r", 1.15)
+		"save":
+			if msim.owner == d.i:
+				_clip(d.i, "fb_gk_catch")
+			_cut("close", 2.4, d.i)
+		"tackle":
+			var ti: int = d.i
+			_facing_to(ti, _p3(d.victim))
+			_clip(ti, "fb_slide_tackle", 1.25)
+			if randf() < 0.3:
+				_clip(d.victim, "fb_fall", 1.1)
+			if randf() < 0.5:
+				_cut("track", 2.4, ti)
+		"foul":
+			_facing_to(d.i, _p3(d.victim))
+			_clip(d.i, "fb_slide_tackle", 1.25)
+			_clip(d.victim, "fb_fall", 1.0)
+			_cut("close", 2.6, d.victim)
+		"card":
+			_cut("close", 2.8, d.i)
+		"penalty":
+			_cut("goalcam", 6.0, d.get("i", msim.restart.get("taker", 10)))
+		"corner":
+			_cut("goalcam", 4.0, msim.restart.get("taker", 0))
+		"freekick":
+			var spot: Vector2 = msim.restart.spot
+			if absf(spot.x) > 24.0:
+				_cut("goalcam", 4.0, d.i)
+			else:
+				_cut("main", 4.0)
+		"goal":
+			_goal_team = d.team
+			_goal_i = d.i
+			_goal_t = 4.2
+			msim.hold_goal = true
+			_cut("close", 4.2, d.i)
+			for i in 22:
+				var g := guys[i] as FBPlayer
+				if msim.pl[i].team == d.team:
+					g.play(CELEBS[(i * 3) % CELEBS.size()], 1.0, 0.2, true)
+					st[i].yaw = PI * 0.5 + float(i % 5) * 0.4
+				else:
+					g.play("fb_disappointed" if i % 2 == 0 else "fb_hands_on_hips", 1.0, 0.25, true)
+			(guys[d.i] as FBPlayer).play("fb_arms_wide", 1.0, 0.1, true)
+		"halftime", "fulltime":
+			_cut("main", 8.0)
+
+func _next_cut() -> void:
+	var r := randf()
+	if r < 0.52:
+		_cut("main", randf_range(6.0, 11.0))
+	elif r < 0.82:
+		_cut("track", randf_range(3.5, 6.0))
+	elif r < 0.93:
+		_cut("low", randf_range(2.8, 4.2))
+	else:
+		_cut("close", randf_range(2.4, 3.2), maxi(msim.owner, 0))
+
+# ------------------------------------------------------------------ per frame
 
 func _process(delta: float) -> void:
-	if sim == null:
+	if msim == null:
 		return
-	var celebrating: bool = sim._goal_t > 0.0
+	if _goal_t > 0.0 and not replaying:
+		_goal_t -= delta
+		if _goal_t <= 0.0:
+			_start_replay()
+	if replaying:
+		_replay(delta)
+	else:
+		_animate(delta)
+		_record(delta)
+	var b := Vector3(msim.ball.x, 0.22 + msim.bz, msim.ball.y) if not replaying else ball_n.position
+	if not replaying:
+		ball_n.position = b
+	_mode_t -= delta
+	if OS.has_environment("TVMODE"):
+		mode = OS.get_environment("TVMODE")
+		_mode_t = 99.0
+	if _mode_t <= 0.0 and not replaying and _goal_t < 0.0:
+		_next_cut()
+	_camera(delta, b)
+
+func _animate(delta: float) -> void:
+	var celebrating: bool = msim.state == "goal"
+	var resting: bool = msim.state == "halftime" or msim.state == "fulltime"
+	var ball2 := Vector3(msim.ball.x, 0, msim.ball.y)
 	for i in guys.size():
-		var p: Dictionary = sim.pl[i]
+		var p: Dictionary = msim.pl[i]
 		var g: FBPlayer = guys[i]
 		var d: Dictionary = st[i]
 		g.tick(delta)
-		g.position = _to3(p.p)
-		var sp: float = (p.v as Vector2).length()
-		if celebrating:
-			if not g.busy() and g.cur not in CELEBS and g.cur != "fb_disappointed":
-				if p.team == scorer:
-					g.play(CELEBS[i % CELEBS.size()], 1.0, 0.2)
-				else:
-					g.play("fb_disappointed" if i % 2 == 0 else "fb_hands_on_hips", 1.0, 0.25)
-				d.yaw = PI * 0.5 if p.team == scorer else d.yaw
-		elif not g.busy():
-			if d.dive_t > 0.0:
-				d.dive_t -= delta
-				if d.dive_t <= 0.0:
-					g.play(d.dive, 1.1, 0.08, true)
-					d.dive_t = -1.0
-			elif sp > 26.0:
-				g.play("run", clampf(sp / 30.0, 0.8, 1.5))
-				d.yaw = atan2(p.v.x, p.v.y)
-			elif sp > 7.0:
-				g.play("walk", clampf(sp / 11.0, 0.7, 1.3))
-				d.yaw = atan2(p.v.x, p.v.y)
-			elif _is_gk(i):
+		g.position = _p3(i)
+		var sp: float = (p.vel as Vector2).length()
+		if not g.busy():
+			if celebrating:
+				if g.cur not in CELEBS and g.cur != "fb_disappointed" and g.cur != "fb_hands_on_hips" and g.cur != "fb_arms_wide":
+					g.play("fb_cheer" if p.team == msim.score.find(msim.score.max()) else "fb_hands_on_hips", 1.0, 0.2)
+			elif resting and sp < 1.0:
+				d.next -= delta
+				if d.idle == "" or d.next <= 0.0:
+					d.idle = ["fb_clap", "fb_hands_on_hips", "fb_stretch_side", "fb_lunge_stretch"][randi() % 4]
+					d.next = randf_range(3.0, 6.0)
+				g.play(d.idle)
+			elif sp > 3.4:
+				g.play("run", clampf(sp / 5.2, 0.8, 1.5))
+				d.yaw = atan2(p.vel.x, p.vel.y)
+			elif sp > 0.9:
+				g.play("walk", clampf(sp / 1.6, 0.7, 1.4))
+				d.yaw = atan2(p.vel.x, p.vel.y)
+			elif i % 11 == 0:
 				g.play("fb_gk_ready")
-				_face(i, _to3(sim.ball))
+				_facing_to(i, ball2)
 			else:
 				d.next -= delta
 				if d.idle == "" or d.next <= 0.0 or g.cur in ["run", "walk"]:
-					if d.next <= 0.0 or d.idle == "" or g.cur in ["run", "walk"]:
-						d.idle = IDLES[randi() % IDLES.size()]
-						d.next = randf_range(4.0, 9.0)
+					d.idle = IDLES[randi() % IDLES.size()]
+					d.next = randf_range(4.0, 9.0)
 				g.play(d.idle)
-				_face(i, _to3(sim.ball))
+				_facing_to(i, ball2)
 		g.rotation.y = lerp_angle(g.rotation.y, d.yaw, minf(1.0, delta * 9.0))
-	# receiving a pass: first touch
-	if sim.holder != _prev_holder:
-		if _prev_holder >= 0 and sim.ball_v.length() < 20.0 and randf() < 0.35 and not celebrating:
-			var r: FBPlayer = guys[sim.holder]
-			if not r.busy() and not _is_gk(sim.holder):
-				r.play("fb_trap", 1.0, 0.1, true)
-		_prev_holder = sim.holder
-	var b := _to3(sim.ball)
-	var fly := sim.ball_v.length() > 4.0
-	b.y = 0.22 + (absf(sin(Time.get_ticks_msec() * 0.008)) * 0.8 if fly else 0.0)
-	ball_n.position = b
-	_mode_t -= delta
-	if OS.has_environment("TVMODE"):   # debug: pin one camera mode
-		mode = OS.get_environment("TVMODE")
-		_mode_t = 99.0
-	if _mode_t <= 0.0:
-		_next_cut()
-	_camera(delta, b)
+
+# ------------------------------------------------------------------ recording and replay
+
+func _record(delta: float) -> void:
+	_rec_t += delta
+	if _rec_t < 0.05:
+		return
+	_rec_t = 0.0
+	var f := {"p": PackedVector3Array(), "y": PackedFloat32Array(), "c": PackedStringArray(), "a": PackedFloat32Array(), "b": ball_n.position}
+	for i in guys.size():
+		var g: FBPlayer = guys[i]
+		f.p.append(g.position)
+		f.y.append(g.rotation.y)
+		f.c.append(g.cur)
+		f.a.append(g.ap.current_animation_position if g.ap != null else 0.0)
+	rec.append(f)
+	if rec.size() > 170:
+		rec.pop_front()
+
+func _start_replay() -> void:
+	if rec.size() < 30:
+		_end_replay()
+		return
+	replaying = true
+	sim.replay = true
+	_rep_f = float(maxi(0, rec.size() - 150))
+	_cut("main", 99.0, _goal_i)
+	cam_mode_prev = ""
+
+func _replay(delta: float) -> void:
+	_rep_f += delta * 20.0 * 0.6
+	var last := float(rec.size() - 1)
+	var frac := clampf((_rep_f - float(maxi(0, rec.size() - 150))) / maxf(1.0, last - float(maxi(0, rec.size() - 150))), 0.0, 1.0)
+	if _rep_f >= last:
+		_end_replay()
+		return
+	var a := int(_rep_f)
+	var bf := minf(a + 1, last)
+	var w := _rep_f - float(a)
+	var fa: Dictionary = rec[a]
+	var fb: Dictionary = rec[int(bf)]
+	for i in guys.size():
+		var g: FBPlayer = guys[i]
+		g.position = (fa.p[i] as Vector3).lerp(fb.p[i], w)
+		g.rotation.y = lerp_angle(fa.y[i], fb.y[i], w)
+		g.freeze(fa.c[i], fa.a[i])
+	ball_n.position = (fa.b as Vector3).lerp(fb.b, w)
+	# three angles over the replay
+	var want := "main" if frac < 0.4 else ("goalcam" if frac < 0.75 else "track")
+	if want != mode:
+		_cut(want, 99.0, _goal_i)
+
+func _end_replay() -> void:
+	replaying = false
+	sim.replay = false
+	_goal_t = -1.0
+	for i in guys.size():
+		(guys[i] as FBPlayer).unfreeze()
+	msim.hold_goal = false
+	msim.wait = 1.2
+	_cut("main", 5.0)
+
+# ------------------------------------------------------------------ camera director
 
 func _camera(delta: float, b: Vector3) -> void:
 	var gi: Node3D = guys[focus_i % guys.size()]
 	var gp := gi.position
 	var want_pos := Vector3.ZERO
 	var want_look := Vector3.ZERO
-	var fov := 38.0
+	var fov := 30.0
+	var lead := b + Vector3(msim.bv.x, 0, 0) * 0.35 if not replaying else b
+	var cx := clampf(lead.x, -38.0, 38.0)
 	match mode:
 		"close":
 			var yaw: float = gi.rotation.y
 			var fwd := Vector3(sin(yaw), 0, cos(yaw))
 			var side := Vector3(fwd.z, 0, -fwd.x)
 			want_look = gp + Vector3(0, 1.62, 0)
-			want_pos = want_look + fwd * FACE_DIST + side * 0.55 + Vector3(0, 0.05, 0)
+			want_pos = want_look + fwd * FACE_DIST + side * 0.55
 			fov = 26.0
-		"medium":
-			want_look = gp + Vector3(0, 1.0, 0)
-			want_pos = gp + Vector3(-5.0, 3.0, 9.5)
-			fov = 32.0
+		"track":
+			want_look = Vector3(cx, 0.8, b.z * 0.9)
+			want_pos = Vector3(cx - 4.0, 4.2, 27.0)
+			fov = 24.0
 		"low":
-			want_look = Vector3(clampf(b.x, -40.0, 40.0), 1.0, 0)
-			want_pos = Vector3(clampf(b.x, -40.0, 40.0) + 14.0, 1.4, 30.0)
-			fov = 30.0
-		"goalmouth":
-			var gx := L / 2.0 + 12.0 if sim.pl[focus_i].team == 0 else -(L / 2.0 + 12.0)
-			want_pos = Vector3(gx, 3.0, 4.0)
-			want_look = Vector3(gx * 0.45, 1.2, 0)
-			fov = 36.0
+			want_look = Vector3(cx, 1.0, 0)
+			want_pos = Vector3(cx + 12.0, 1.3, 30.0)
+			fov = 28.0
+		"goalcam":
+			# elevated camera behind the goal being attacked
+			var end_x := L / 2.0 + 15.0
+			var sgn := signf(b.x) if absf(b.x) > 6.0 else (1.0 if msim.dir[msim.pl[focus_i].team] > 0.0 else -1.0)
+			want_pos = Vector3(sgn * end_x, 5.5, clampf(b.z * 0.4, -6.0, 6.0))
+			want_look = Vector3(sgn * (L / 2.0 - 10.0), 1.0, b.z * 0.6)
+			fov = 34.0
 		_:
-			var focus := b
-			var n := 1.0
-			for i in guys.size():
-				var q: Vector3 = (guys[i] as Node3D).position
-				if q.distance_to(b) < 22.0:
-					focus += q
-					n += 1.0
-			focus /= n
-			_cx = lerpf(_cx, clampf(focus.x, -36.0, 36.0), delta * 1.8)
-			_cz = lerpf(_cz, clampf(focus.z * 0.5, -8.0, 8.0), delta * 1.8)
-			want_pos = Vector3(_cx, 8.5, 16.5 + _cz)
-			want_look = Vector3(_cx, 0.8, _cz)
-	# close shots follow smoothly; every cut starts on the new framing
-	var k := minf(1.0, delta * (4.0 if mode == "wide" else 7.0))
-	if _mode_t > 0.0 and cam_mode_prev != mode:
+			# main tactical camera: high on the halfway line side, panning with the play
+			want_pos = Vector3(cx * 0.85, 14.0, 44.0)
+			want_look = Vector3(cx, 0.0, 2.0 + b.z * 0.2)
+			fov = 27.0
+	var k := minf(1.0, delta * (3.0 if mode == "main" else 6.0))
+	if cam_mode_prev != mode:
 		cam.position = want_pos
 		_look = want_look
 	cam_mode_prev = mode
 	cam.position = cam.position.lerp(want_pos, k)
 	_look = _look.lerp(want_look, k)
-	var t := Time.get_ticks_msec() * 0.001 + _shake
-	var jitter := Vector3(sin(t * 1.7), sin(t * 2.3), 0) * (0.012 if mode == "close" else 0.0)
+	var tt := Time.get_ticks_msec() * 0.001 + _shake
+	var jitter := Vector3(sin(tt * 1.7), sin(tt * 2.3), 0) * (0.012 if mode == "close" else 0.004)
 	cam.fov = lerpf(cam.fov, fov, minf(1.0, delta * 6.0))
 	cam.look_at(_look + jitter, Vector3.UP)
 
