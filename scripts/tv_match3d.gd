@@ -37,6 +37,16 @@ var _off_st: Array = []
 var _card_t := 0.0
 var card_mesh: MeshInstance3D
 var _var_cancel := false
+var ball_shadow: MeshInstance3D
+var _ball_prev := Vector3.ZERO
+var ceremony := true
+var _cer_t := 0.0
+var _cer_shot := -1
+var _cer_len := [13.5, 9.0, 9.0, 5.0, 5.0]
+var _cer_start: Array = []
+var lineup: Array = []
+var _anthem: Array = [null, null]
+var _kick_pos: Array = []
 
 func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -70,10 +80,7 @@ func build(s: TVMatch) -> void:
 	sun.rotation = Vector3(-1.0, 0.5, 0)
 	sun.light_energy = 1.5
 	add_child(sun)
-	# pitch stripes
-	for i in 14:
-		var c := Color(0.12, 0.5, 0.17) if i % 2 == 0 else Color(0.1, 0.43, 0.15)
-		_box(Vector3(L / 14.0 + 0.02, 0.1, Wd), Vector3(-L / 2.0 + (i + 0.5) * L / 14.0, -0.05, 0), c)
+	_grass()
 	_box(Vector3(L + 40.0, 0.1, Wd + 30.0), Vector3(0, -0.2, 0), Color(0.08, 0.1, 0.08))
 	var white := Color(0.95, 0.95, 0.95)
 	for z in [-Wd / 2, Wd / 2]:
@@ -91,15 +98,6 @@ func build(s: TVMatch) -> void:
 			post.material_override = gp
 		_box(Vector3(0.25, 0.25, 7.5), Vector3(sgn * L / 2, 2.44, 0), white)
 		_box(Vector3(2.0, 2.4, 7.3), Vector3(sgn * (L / 2 + 1.1), 1.2, 0), Color(0.8, 0.8, 0.8)).material_override = _net_mat()
-	var disc := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 9.15
-	cm.bottom_radius = 9.15
-	cm.height = 0.02
-	disc.mesh = cm
-	disc.material_override = _mat(Color(0.12, 0.5, 0.17))
-	disc.position.y = 0.015
-	add_child(disc)
 	# stands with a crowd of coloured specks, behind the near and far touchlines
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -162,11 +160,31 @@ func build(s: TVMatch) -> void:
 	_officials()
 	ball_n = MeshInstance3D.new()
 	var bs := SphereMesh.new()
-	bs.radius = 0.22
-	bs.height = 0.44
+	bs.radius = 0.3
+	bs.height = 0.6
+	bs.radial_segments = 24
+	bs.rings = 12
 	ball_n.mesh = bs
-	ball_n.material_override = _mat(Color.WHITE, 0.4)
+	var bsh := Shader.new()
+	bsh.code = BALL_SHADER
+	var bmat := ShaderMaterial.new()
+	bmat.shader = bsh
+	ball_n.material_override = bmat
 	add_child(ball_n)
+	ball_shadow = MeshInstance3D.new()
+	var shm := CylinderMesh.new()
+	shm.top_radius = 0.35
+	shm.bottom_radius = 0.35
+	shm.height = 0.01
+	ball_shadow.mesh = shm
+	var shmat := StandardMaterial3D.new()
+	shmat.albedo_color = Color(0, 0, 0, 0.45)
+	shmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ball_shadow.material_override = shmat
+	ball_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ball_shadow)
+	_ceremony_setup()
 	cam = Camera3D.new()
 	cam.fov = 30.0
 	add_child(cam)
@@ -292,7 +310,9 @@ func _process(delta: float) -> void:
 		_goal_t -= delta
 		if _goal_t <= 0.0:
 			_start_replay()
-	if replaying:
+	if ceremony:
+		_ceremony(delta)
+	elif replaying:
 		_replay(delta)
 	else:
 		_animate(delta)
@@ -300,6 +320,15 @@ func _process(delta: float) -> void:
 	var b := Vector3(msim.ball.x, 0.22 + msim.bz, msim.ball.y) if not replaying else ball_n.position
 	if not replaying:
 		ball_n.position = b
+	var mv := ball_n.position - _ball_prev
+	mv.y = 0.0
+	if mv.length() > 0.001 and mv.length() < 5.0:
+		var ax := Vector3.UP.cross(mv.normalized())
+		ball_n.rotate(ax, mv.length() / 0.3)
+	_ball_prev = ball_n.position
+	ball_shadow.position = Vector3(ball_n.position.x, 0.03, ball_n.position.z)
+	var sc := clampf(1.0 - (ball_n.position.y - 0.3) * 0.12, 0.4, 1.0)
+	ball_shadow.scale = Vector3(sc, 1, sc)
 	_exc = maxf(0.0, _exc - delta * (0.12 if _goal_t > 0.0 or replaying else 0.3))
 	if crowd_mat != null:
 		crowd_mat.set_shader_parameter("excite", _exc)
@@ -310,7 +339,9 @@ func _process(delta: float) -> void:
 		if OS.has_environment("TVFOCUS"):
 			focus_i = int(OS.get_environment("TVFOCUS"))
 		_mode_t = 99.0
-	if _mode_t <= 0.0 and not replaying and _goal_t < 0.0:
+	if ceremony:
+		mode = "cer"
+	if _mode_t <= 0.0 and not replaying and _goal_t < 0.0 and not ceremony:
 		_next_cut()
 	_camera(delta, b)
 
@@ -440,6 +471,11 @@ func _camera(delta: float, b: Vector3) -> void:
 			want_look = gp + Vector3(0, 1.62, 0)
 			want_pos = want_look + fwd * FACE_DIST + side * 0.55
 			fov = 26.0
+		"cer":
+			var cc := _cer_cam()
+			want_pos = cc[0]
+			want_look = cc[1]
+			fov = cc[2]
 		"track":
 			want_look = Vector3(cx, 0.8, b.z * 0.9)
 			want_pos = Vector3(cx - 4.0, 4.2, 27.0)
@@ -461,6 +497,8 @@ func _camera(delta: float, b: Vector3) -> void:
 			want_look = Vector3(cx, 0.0, 2.0 + b.z * 0.2)
 			fov = 27.0
 	var k := minf(1.0, delta * (3.0 if mode == "main" else 6.0))
+	if mode == "cer":
+		k = 1.0
 	if cam_mode_prev != mode:
 		cam.position = want_pos
 		_look = want_look
@@ -660,7 +698,8 @@ func _animate_officials(delta: float) -> void:
 	var rt := Vector3(clampf(b.x - sx * 7.0, -L / 2 + 8.0, L / 2 - 8.0), 0, clampf(b.z * 0.5 + 9.0, -20.0, 20.0))
 	if absf(b.z) > 14.0:
 		rt.z = -signf(b.z) * 9.0 + b.z * 0.4
-	_move_off(0, rt, delta, 6.0)
+	if not ceremony:
+		_move_off(0, rt, delta, 6.0)
 	_move_off(1, Vector3(clampf(b.x, -L / 2.0, 0.0), 0, -(Wd / 2.0 + 0.9)), delta, 6.0)
 	_move_off(2, Vector3(clampf(b.x, 0.0, L / 2.0), 0, Wd / 2.0 + 0.9), delta, 6.0)
 	for i in [3, 4]:
@@ -676,3 +715,309 @@ func _animate_officials(delta: float) -> void:
 		_card_t -= delta
 		if _card_t <= 0.0:
 			card_mesh.visible = false
+
+# ------------------------------------------------------------------ grass and ball shaders
+
+const GRASS_SHADER := """
+shader_type spatial;
+varying vec2 wp;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() { wp = VERTEX.xz; }
+void fragment() {
+	float band = floor((wp.x + 52.5) / 7.5);
+	float alt = mod(band, 2.0);
+	vec3 dark = vec3(0.06, 0.36, 0.1);
+	vec3 light = vec3(0.14, 0.52, 0.17);
+	vec3 c = mix(dark, light, alt);
+	float chk = mod(floor(wp.x / 3.75) + floor(wp.y / 3.75), 2.0);
+	c *= 0.97 + 0.03 * chk;
+	float n = noise(wp * vec2(2.0, 9.0)) * 0.45 + noise(wp * 7.0) * 0.3 + noise(wp * 0.7) * 0.25;
+	c *= 0.8 + 0.4 * n;
+	c *= 0.94 + 0.12 * noise(wp * 0.12);
+	// worn patches near the goals and the centre
+	float worn = smoothstep(14.0, 4.0, abs(abs(wp.x) - 47.0)) * smoothstep(8.0, 1.0, abs(wp.y));
+	c = mix(c, vec3(0.32, 0.3, 0.14), worn * 0.35 * noise(wp * 1.3));
+	float inside = step(abs(wp.x), 52.7) * step(abs(wp.y), 34.2);
+	float r = length(wp);
+	float line = 1.0 - smoothstep(0.08, 0.2, abs(r - 9.15));
+	line = max(line, 1.0 - smoothstep(0.2, 0.32, r));
+	vec2 ps = vec2(abs(wp.x) - 41.5, wp.y);
+	float rp = length(ps);
+	float arc = (1.0 - smoothstep(0.08, 0.2, abs(rp - 9.15))) * step(abs(wp.x), 36.0);
+	line = max(line, arc);
+	line = max(line, 1.0 - smoothstep(0.18, 0.3, rp));
+	vec2 cp = vec2(abs(wp.x) - 52.5, abs(wp.y) - 34.0);
+	line = max(line, 1.0 - smoothstep(0.06, 0.16, abs(length(cp) - 1.0)));
+	c = mix(c, vec3(0.94, 0.95, 0.93), line * inside * 0.92);
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+"""
+
+const BALL_SHADER := """
+shader_type spatial;
+varying vec3 lp;
+void vertex() { lp = normalize(VERTEX); }
+void fragment() {
+	float phi = 1.618034;
+	vec3 pent[12] = vec3[](
+		vec3(0, 1, phi), vec3(0, -1, phi), vec3(0, 1, -phi), vec3(0, -1, -phi),
+		vec3(1, phi, 0), vec3(-1, phi, 0), vec3(1, -phi, 0), vec3(-1, -phi, 0),
+		vec3(phi, 0, 1), vec3(phi, 0, -1), vec3(-phi, 0, 1), vec3(-phi, 0, -1));
+	float best = 0.0;
+	for (int i = 0; i < 12; i++) { best = max(best, dot(lp, normalize(pent[i]))); }
+	float black = smoothstep(0.885, 0.9, best);
+	float seam = smoothstep(0.80, 0.82, best) - smoothstep(0.84, 0.86, best);
+	vec3 c = mix(vec3(0.97), vec3(0.06), black);
+	c = mix(c, vec3(0.6), seam * 0.5);
+	ALBEDO = c;
+	ROUGHNESS = 0.3;
+	SPECULAR = 0.7;
+}
+"""
+
+func _grass() -> void:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(L + 24.0, Wd + 24.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	var sh := Shader.new()
+	sh.code = GRASS_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mi.material_override = mat
+	mi.position.y = 0.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+# ------------------------------------------------------------------ opening ceremony
+
+func _ceremony_setup() -> void:
+	if OS.has_environment("TVNOCER"):
+		ceremony = false
+		sim.ceremony = false
+		return
+	sim.ceremony = true
+	if OS.has_environment("TVCERT"):
+		_cer_t = float(OS.get_environment("TVCERT"))
+	_cer_start = [0.0]
+	for i in 4:
+		_cer_start.append(_cer_start[i] + _cer_len[i])
+	for i in 22:
+		var team := i / 11
+		var k := i % 11
+		var x := (-2.2 - k * 1.2) if team == 0 else (2.2 + k * 1.2)
+		lineup.append(Vector3(x, 0, -12.0))
+	_kick_pos = []
+	for i in 22:
+		_kick_pos.append(_p3(i))
+	var names := ["libya", "egypt"]
+	for t in 2:
+		var path := "res://audio/anthem_%s.mp3" % names[t]
+		if ResourceLoader.exists(path):
+			var ap := AudioStreamPlayer.new()
+			ap.stream = load(path)
+			add_child(ap)
+			_anthem[t] = ap
+			_cer_len[1 + t] = clampf(ap.stream.get_length() + 1.0, 6.0, 90.0)
+	for i in 4:
+		_cer_start[i + 1] = _cer_start[i] + _cer_len[i]
+	for i in 22:
+		var g := guys[i] as FBPlayer
+		g.position = Vector3(0, 0, -(Wd / 2.0 + 4.0))
+		g.visible = false
+
+func _phase() -> int:
+	for i in 5:
+		if _cer_t < _cer_start[i] + _cer_len[i]:
+			return i
+	return 5
+
+func _ceremony(delta: float) -> void:
+	if not OS.has_environment("TVCERFREEZE"):
+		_cer_t += delta
+	var ph := _phase()
+	var pt: float = _cer_t - (_cer_start[ph] if ph < 5 else _cer_start[4] + _cer_len[4])
+	var tunnel := Vector3(0, 0, -(Wd / 2.0 + 4.0))
+	var ref := offs[0] as FBPlayer
+	if ph >= 5:
+		_finish_ceremony()
+		return
+	# banner text
+	match ph:
+		0:
+			sim.cer_title = "تصفيات كأس الأمم"
+			sim.cer_sub = "ليبيا × مصر  •  برعاية KRG"
+			sim.cer_team = -1
+		1:
+			sim.cer_title = "النشيد الوطني الليبي"
+			sim.cer_sub = "ليبيا"
+			sim.cer_team = 0
+		2:
+			sim.cer_title = "النشيد الوطني المصري"
+			sim.cer_sub = "مصر"
+			sim.cer_team = 1
+		3:
+			sim.cer_title = "القرعة"
+			sim.cer_sub = "اختيار الملعب وضربة البداية"
+			sim.cer_team = -1
+		_:
+			sim.cer_title = ""
+	if ph == 4:
+		sim.cer_title = ""
+	# crowd
+	var exc := 0.55 if ph == 0 else (0.12 if ph < 3 else 0.3)
+	if ph == 1 or ph == 2:
+		if pt > _cer_len[ph] - 2.5:
+			exc = 0.9
+	_exc = lerpf(_exc, exc, minf(1.0, delta * 2.0))
+	# anthems
+	for t in 2:
+		var ap = _anthem[t]
+		if ap != null and ph == 1 + t and not (ap as AudioStreamPlayer).playing and pt < 2.0:
+			(ap as AudioStreamPlayer).play()
+	# the referee leads the teams out
+	var rt := 6.0 * minf(1.0, _cer_t / 4.0)
+	ref.tick(delta)
+	var ref_goal := Vector3(0, 0, -11.0) if ph < 3 else (Vector3(0, 0, 0) if ph == 3 else Vector3(0, 0, 0))
+	var rv := ref_goal - ref.position
+	var rsp := minf(rv.length() * 1.2, 3.2)
+	if rv.length() > 0.2:
+		ref.position += rv.normalized() * rsp * delta
+		ref.play("run", 0.6)
+		_off_st[0].yaw = atan2(rv.x, rv.z)
+	else:
+		ref.play("standing_still")
+		_off_st[0].yaw = 0.0
+	ref.rotation.y = lerp_angle(ref.rotation.y, _off_st[0].yaw, minf(1.0, delta * 8.0))
+	for i in 22:
+		var g := guys[i] as FBPlayer
+		var k: int = i % 11
+		var team: int = i / 11
+		g.tick(delta)
+		var start := 1.0 + k * 0.3
+		var slot: Vector3 = lineup[i]
+		if _cer_t < start:
+			g.visible = false
+			g.position = tunnel
+			continue
+		g.visible = true
+		var yaw := 0.0
+		if ph == 0:
+			var dist: float = (slot - g.position).length()
+			var v: Vector3 = slot - g.position
+			if dist > 0.15:
+				g.position += v.normalized() * minf(dist * 1.5, 3.2) * delta
+				g.play("run", 0.65)
+				yaw = atan2(v.x, v.z)
+			else:
+				g.play("standing_still")
+				yaw = 0.0
+		elif ph <= 2:
+			g.position = slot
+			yaw = 0.0
+			if pt > _cer_len[ph] - 2.0 and (ph - 1) == team:
+				g.play("fb_clap")
+			elif pt > _cer_len[ph] - 2.0 and (ph - 1) != team:
+				g.play("fb_clap")
+			else:
+				g.play("standing_still")
+		elif ph == 3:
+			g.position = slot
+			if k == 8:
+				# captains walk to the centre circle for the toss
+				var cx := -2.5 if team == 0 else 2.5
+				var tgt := Vector3(cx, 0, -1.0)
+				var v2 := tgt - g.position
+				if v2.length() > 0.2:
+					g.position += v2.normalized() * minf(v2.length() * 1.2, 3.0) * delta
+					g.play("run", 0.6)
+					yaw = atan2(v2.x, v2.z)
+					lineup[i] = g.position
+				else:
+					g.play("fb_fist_pump" if pt > 3.5 else "standing_still")
+					yaw = PI * 0.5 if team == 0 else -PI * 0.5
+			else:
+				g.play("standing_still")
+		else:
+			# the teams run to their kick-off positions
+			var w := clampf(pt / _cer_len[4], 0.0, 1.0)
+			var target: Vector3 = _kick_pos[i]
+			var cur_slot: Vector3 = lineup[i]
+			var np := cur_slot.lerp(target, w)
+			var v3 := np - g.position
+			g.position = np
+			if w < 0.98:
+				g.play("run", 0.8)
+				yaw = atan2(target.x - cur_slot.x, target.z - cur_slot.z)
+			else:
+				g.play("standing_still")
+				yaw = st[i].yaw
+		g.rotation.y = lerp_angle(g.rotation.y, yaw, minf(1.0, delta * 8.0))
+		st[i].yaw = yaw if ph < 4 else st[i].yaw
+
+func _finish_ceremony() -> void:
+	ceremony = false
+	sim.ceremony = false
+	sim.cer_title = ""
+	for i in 22:
+		var g := guys[i] as FBPlayer
+		g.visible = true
+		g.rotation.y = st[i].yaw
+	_cut("main", 5.0)
+
+func _cer_cam() -> Array:
+	var ph := _phase()
+	var pt: float = _cer_t - (_cer_start[ph] if ph < 5 else 0.0)
+	var shot := ph * 10
+	var pos := Vector3(0, 14, 44)
+	var look := Vector3(0, 0, 2)
+	var fov := 27.0
+	match ph:
+		0:
+			if pt < 4.0:
+				shot += 0
+				pos = Vector3(lerpf(-20.0, 20.0, pt / 4.0), 20.0, 52.0)
+				look = Vector3(0, 0, -6)
+				fov = 38.0
+			else:
+				shot += 1
+				pos = Vector3(0, 2.4, 8.0)
+				look = Vector3(0, 1.2, lerpf(-34.0, -12.0, clampf((pt - 4.0) / 8.0, 0.0, 1.0)))
+				fov = 34.0
+		1, 2:
+			var sgn := -1.0 if ph == 1 else 1.0
+			var f: float = pt / _cer_len[ph]
+			if f < 0.5:
+				shot += 0
+				var px := lerpf(2.0, 15.0, f / 0.5) * sgn
+				pos = Vector3(px, 1.5, -5.5)
+				look = Vector3(px * 0.95, 1.45, -12.0)
+				fov = 30.0
+			else:
+				var ks := [9, 8, 5, 1]
+				var n := int((pt - _cer_len[ph] * 0.5) / 1.6) % ks.size()
+				shot += 1 + n
+				var tgt: Vector3 = lineup[(0 if ph == 1 else 11) + ks[n]]
+				pos = tgt + Vector3(0.7 * sgn, 1.5, 3.4)
+				look = tgt + Vector3(0, 1.28, 0)
+				fov = 30.0
+		3:
+			shot += 0
+			pos = Vector3(0, 2.0, 9.0)
+			look = Vector3(0, 1.2, -2.0)
+			fov = 32.0
+		_:
+			shot += 0
+			pos = Vector3(0, 14, 44)
+			look = Vector3(0, 0, 2)
+			fov = 27.0
+	if shot != _cer_shot:
+		_cer_shot = shot
+		cam_mode_prev = ""
+	return [pos, look, fov]

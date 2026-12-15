@@ -18,6 +18,10 @@ var ticker := ""
 var _tick_t := 0.0
 var _flash := 0.0
 var var_t := 0.0
+var ceremony := false
+var cer_title := ""
+var cer_sub := ""
+var cer_team := -1
 var var_title := "VAR"
 var var_sub := ""
 var _flash_sub := ""
@@ -45,7 +49,9 @@ func _process(delta: float) -> void:
 	var_t = maxf(0.0, var_t - delta)
 	_cap_t = maxf(0.0, _cap_t - delta)
 	_say_gap = maxf(0.0, _say_gap - delta)
-	if not replay:
+	if ceremony:
+		_since_event = 0.0
+	elif not replay:
 		m.step(delta)
 		_since_event += delta
 		if m.state == "play" and _since_event > 9.0 and _say_gap <= 0.0:
@@ -236,6 +242,7 @@ func _draw_hud() -> void:
 		draw_rect(Rect2(40, H - 52, W - 80, 26), Color(0.0, 0.0, 0.0, 0.62 * ck))
 		draw_string(FONT, Vector2(46, H - 33), caption, HORIZONTAL_ALIGNMENT_CENTER, W - 92, 14, Color(1, 1, 1, ck))
 	_draw_var()
+	_draw_cer()
 	if _flash > 0.0 and not replay:
 		var k2 := minf(_flash / 3.6 * 3.0, 1.0)
 		draw_rect(Rect2(0, H / 2 - 38, W, 76), Color(0, 0, 0, 0.6 * k2))
@@ -256,3 +263,16 @@ func _draw_var() -> void:
 	draw_rect(Rect2(r.position, Vector2(40, 34)), Color(1.0, 0.85, 0.2))
 	draw_string(FONT, r.position + Vector2(5, 23), "VAR", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.05, 0.05, 0.08))
 	draw_string(FONT, r.position + Vector2(48, 21), var_sub, HORIZONTAL_ALIGNMENT_LEFT, 148, 13, Color.WHITE)
+
+func _draw_cer() -> void:
+	if cer_title == "":
+		return
+	var r := Rect2(W / 2.0 - 130.0, H - 82.0, 260.0, 40.0)
+	draw_rect(r, Color(0.03, 0.05, 0.1, 0.9))
+	draw_rect(Rect2(r.position, Vector2(4, 40)), Color(1.0, 0.82, 0.3))
+	var x := r.position.x + 14.0
+	if cer_team >= 0:
+		_flag(Vector2(x + 12.0, r.position.y + 20.0), cer_team)
+		x += 34.0
+	draw_string(FONT, Vector2(x, r.position.y + 17.0), cer_title, HORIZONTAL_ALIGNMENT_LEFT, 220, 16, Color.WHITE)
+	draw_string(FONT, Vector2(x, r.position.y + 34.0), cer_sub, HORIZONTAL_ALIGNMENT_LEFT, 220, 11, Color(0.85, 0.85, 0.9))

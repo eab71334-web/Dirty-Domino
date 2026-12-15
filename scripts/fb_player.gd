@@ -267,7 +267,7 @@ func dress(team: int, number: int, shirt: Color, trim: Color, panel: Color, gk :
 	var sp := Label3D.new()
 	sp.text = "KRG"
 	sp.font = font
-	sp.font_size = 70
+	sp.font_size = 40
 	sp.pixel_size = 0.0022
 	sp.modulate = trim if not gk else Color.WHITE
 	sp.shaded = false
