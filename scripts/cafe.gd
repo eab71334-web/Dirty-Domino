@@ -90,7 +90,8 @@ func _ready() -> void:
 	_bar()
 	_decor()
 	_props()
-	_kitchen()
+	_bathroom()
+	_bar_pro()
 	_roshan()
 	_signs()
 	_lights()
@@ -266,8 +267,6 @@ func _bar() -> void:
 		var a := TAU * i / 6.0
 		cylinder(0.026, 0.02, 0.06, Vector3(0.95 + cos(a) * 0.07, 1.09, -2.05 + sin(a) * 0.07), glass)
 	cylinder(0.05, 0.05, 0.1, Vector3(0.62, 1.1, -2.2), _glass(Color(0.85, 0.85, 0.85, 0.5)))
-	box(Vector3(0.28, 0.16, 0.24), Vector3(2.12, 1.13, -2.28), _plain(Color(0.12, 0.1, 0.08), 0.5))
-	box(Vector3(0.24, 0.1, 0.02), Vector3(2.12, 1.25, -2.17), _plain(Color(0.6, 0.55, 0.4), 0.4, 0.4))
 	# radio on the back unit
 	var rm := _plain(Color(0.2, 0.1, 0.05), 0.6)
 	box(Vector3(0.3, 0.18, 0.12), Vector3(0.52, 1.07, -3.05), rm)
@@ -293,16 +292,175 @@ func _bar() -> void:
 	owner_npc.setup(OWNER, Color(0.85, 0.82, 0.74))
 	add_child(owner_npc)
 	# signs
-	var sign_l := _sign("مقهى الأصحاب", Vector3(1.3, 2.45, BACK_Z + 0.03), 0.0, 78, Color(1.0, 0.8, 0.45))
-	sign_l.outline_modulate = Color(0.25, 0.08, 0.02)
-	var board := _plain(Color(0.04, 0.1, 0.08), 0.9)
-	box(Vector3(0.05, 0.78, 0.6), Vector3(2.32, 1.75, -2.6), dark)
-	box(Vector3(0.03, 0.7, 0.52), Vector3(2.3, 1.75, -2.6), board)
-	_sign("القائمة\n————\nقهوة   ٢\nشاي   ١\nعصير  ٣", Vector3(2.275, 1.75, -2.6), -PI / 2, 40, Color(0.92, 0.92, 0.86))
+	_gilded("مقهى الأصحاب", Vector3(1.3, 2.47, BACK_Z + 0.025), 0.0, Vector2(1.15, 0.42))
+	for dx in [-0.48, 0.48]:
+		_rod(Vector3(1.3 + dx, 2.68, BACK_Z + 0.03), Vector3(1.3 + dx, 2.96, BACK_Z + 0.03), 0.004, _plain(Color(0.2, 0.2, 0.2), 0.5, 0.7))
+	_menu_board(Vector3(2.33, 1.75, -2.6), -PI / 2)
+
+# ------------------------------------------------------------------ bathroom
+
+func _bathroom() -> void:
+	var tile := _tile_mat(Color(0.82, 0.88, 0.9), Color(0.5, 0.56, 0.6), 6.0)
+	var floor_t := _tile_mat(Color(0.35, 0.38, 0.4), Color(0.18, 0.2, 0.22), 5.0)
+	var white := _plain(Color(0.94, 0.94, 0.92), 0.18)
+	var chrome := _plain(Color(0.82, 0.84, 0.86), 0.2, 0.8)
+	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
+	var x0 := -3.45
+	var x1 := -1.45
+	var z0 := BACK_Z - 0.1
+	var z1 := -4.65
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	box(Vector3(x1 - x0, 0.1, z0 - z1), Vector3(cx, -0.05, cz), floor_t)
+	box(Vector3(x1 - x0, 0.06, z0 - z1), Vector3(cx, 2.78, cz), _plain(Color(0.8, 0.8, 0.78), 0.9))
+	box(Vector3(x1 - x0, 2.8, 0.06), Vector3(cx, 1.4, z1 - 0.03), tile)          # far wall (sink wall)
+	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x0 - 0.03, 1.4, cz), tile)           # left wall
+	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x1 + 0.03, 1.4, cz), tile)           # right wall
+	# sink with mirror on the far wall (the first thing you see through the doorway)
+	var sx := -2.75
+	box(Vector3(0.5, 0.06, 0.38), Vector3(sx, 0.86, z1 + 0.2), white)
+	box(Vector3(0.14, 0.78, 0.2), Vector3(sx, 0.42, z1 + 0.16), white)
+	box(Vector3(0.38, 0.015, 0.26), Vector3(sx, 0.895, z1 + 0.2), _plain(Color(0.88, 0.9, 0.9), 0.15))
+	cylinder(0.012, 0.012, 0.13, Vector3(sx, 0.95, z1 + 0.06), chrome)
+	cylinder(0.01, 0.01, 0.09, Vector3(sx, 1.01, z1 + 0.1), chrome).rotation.x = PI / 2
+	for kx in [-0.07, 0.07]:
+		cylinder(0.018, 0.018, 0.03, Vector3(sx + kx, 0.915, z1 + 0.06), chrome)
+	var mirror := _plain(Color(0.78, 0.86, 0.9), 0.05, 0.4)
+	mirror.emission_enabled = true
+	mirror.emission = Color(0.25, 0.3, 0.33)
+	box(Vector3(0.5, 0.7, 0.012), Vector3(sx, 1.55, z1 + 0.012), dark)
+	box(Vector3(0.46, 0.66, 0.008), Vector3(sx, 1.55, z1 + 0.02), mirror)
+	# toilet next to it
+	var tx := -3.2
+	cylinder(0.17, 0.12, 0.2, Vector3(tx, 0.3, z1 + 0.34), white).scale = Vector3(1.0, 1.0, 1.3)
+	cylinder(0.185, 0.185, 0.03, Vector3(tx, 0.41, z1 + 0.34), _plain(Color(0.2, 0.15, 0.1), 0.4)).scale = Vector3(1.0, 1.0, 1.3)
+	box(Vector3(0.38, 0.38, 0.15), Vector3(tx, 0.62, z1 + 0.09), white)
+	cylinder(0.025, 0.025, 0.02, Vector3(tx, 0.82, z1 + 0.09), chrome)
+	cylinder(0.055, 0.055, 0.12, Vector3(tx + 0.3, 0.8, z1 + 0.07), _plain(Color(0.92, 0.92, 0.9), 0.9)).rotation.z = PI / 2
+	# hand dryer, bin
+	box(Vector3(0.3, 0.45, 0.02), Vector3(sx + 0.55, 1.2, z1 + 0.012), _plain(Color(0.7, 0.7, 0.72), 0.3, 0.5))
+	box(Vector3(0.18, 0.25, 0.14), Vector3(sx + 0.55, 1.2, z1 + 0.09), white)
+	cylinder(0.09, 0.075, 0.26, Vector3(x0 + 0.2, 0.13, z0 - 0.25), _plain(Color(0.2, 0.22, 0.25), 0.6))
+	# cool white light
+	var bl := OmniLight3D.new()
+	bl.position = Vector3(cx, 2.4, cz)
+	bl.omni_range = 2.4
+	bl.light_energy = 1.1
+	bl.light_color = Color(0.85, 0.92, 1.0)
+	bl.light_specular = 0.2
+	add_child(bl)
+	sphere(0.05, Vector3(cx, 2.68, cz), _glow(Color(0.9, 0.95, 1.0), 3.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# the door leaf, hinged on the right jamb and standing open into the bathroom
+	var pv := Node3D.new()
+	pv.position = Vector3(-1.78, 0, BACK_Z - 0.01)
+	pv.rotation.y = -1.35
+	add_child(pv)
+	_mesh(_bm(Vector3(0.68, 2.05, 0.04)).call(), dark, Vector3(-0.34, 1.025, 0), pv)
+	_mesh(SphereMesh.new(), _plain(Color(0.78, 0.6, 0.25), 0.3, 0.8), Vector3(-0.62, 1.0, 0.03), pv).scale = Vector3(0.05, 0.05, 0.05)
+
+# ------------------------------------------------------------------ waiter's station
+
+func _bar_pro() -> void:
+	var steel := _plain(Color(0.78, 0.8, 0.82), 0.25, 0.75)
+	var dsteel := _plain(Color(0.3, 0.31, 0.33), 0.4, 0.6)
+	var black := _plain(Color(0.04, 0.04, 0.045), 0.4)
+	var brass := _plain(Color(0.78, 0.6, 0.25), 0.3, 0.7)
+	var glass := _glass(Color(0.75, 0.85, 0.9, 0.28))
+	var white := _plain(Color(0.92, 0.92, 0.88), 0.6)
+	var top := 1.05
+	# LED strips under both shelves
+	for y in [1.48, 1.88]:
+		_sb(Vector3(1.95, 0.012, 0.02), Vector3(1.4, y, -3.0), _glow(Color(1.0, 0.82, 0.5), 2.0))
+	# POS terminal with a lit touch screen, receipt printer and cash drawer (replaces the old register)
+	var img := Image.create(64, 40, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.07, 0.1, 0.16))
+	var cols := [Color(0.85, 0.5, 0.1), Color(0.15, 0.55, 0.3), Color(0.2, 0.45, 0.8), Color(0.7, 0.2, 0.2), Color(0.5, 0.35, 0.7), Color(0.9, 0.75, 0.2)]
+	for i in 12:
+		var tx := 3 + (i % 4) * 15
+		var ty := 6 + (i / 4) * 11
+		for yy in 9:
+			for xx in 13:
+				img.set_pixel(tx + xx, ty + yy, cols[i % 6])
+	for xx in 64:
+		for yy in 4:
+			img.set_pixel(xx, yy, Color(0.2, 0.25, 0.35))
+	var scr := _plain(Color.WHITE, 0.2)
+	scr.albedo_texture = ImageTexture.create_from_image(img)
+	scr.emission_enabled = true
+	scr.emission_texture = scr.albedo_texture
+	scr.emission_energy_multiplier = 0.9
+	var px := 2.12
+	box(Vector3(0.3, 0.07, 0.26), Vector3(px, top + 0.035, -2.28), black)                    # drawer
+	box(Vector3(0.05, 0.16, 0.05), Vector3(px, top + 0.15, -2.3), dsteel)
+	var sc := box(Vector3(0.26, 0.17, 0.014), Vector3(px, top + 0.26, -2.31), black)
+	sc.rotation.x = -0.3
+	var sf := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.24, 0.15)
+	sf.mesh = qm
+	sf.material_override = scr
+	sf.position = Vector3(0, 0, 0.0075)
+	sc.add_child(sf)
+	box(Vector3(0.11, 0.1, 0.12), Vector3(px - 0.22, top + 0.05, -2.28), black)               # receipt printer
+	box(Vector3(0.05, 0.003, 0.09), Vector3(px - 0.22, top + 0.115, -2.26), white).rotation.x = -0.2
+	# order ticket rail with slips
+	box(Vector3(0.6, 0.012, 0.012), Vector3(1.75, 1.32, -2.4), steel)
+	for sx in [-0.3, 0.3]:
+		box(Vector3(0.012, 0.28, 0.012), Vector3(1.75 + sx, 1.18, -2.4), steel)
+	for i in 5:
+		var tk := box(Vector3(0.05, 0.1 + 0.03 * (i % 3), 0.002), Vector3(1.52 + i * 0.1, 1.27 - 0.015 * (i % 3), -2.385), white)
+		tk.rotation.z = 0.03 * (i - 2)
+	# stack of serving trays and a brass bell at the pick-up end
+	for i in 5:
+		cylinder(0.14, 0.14, 0.008, Vector3(0.58, top + 0.01 + i * 0.012, -2.0), steel)
+	cylinder(0.035, 0.035, 0.012, Vector3(0.58, top + 0.01, -1.9), brass)
+	var dome := sphere(0.032, Vector3(0.58, top + 0.02, -1.9), brass)
+	dome.scale = Vector3(1, 0.75, 1)
+	sphere(0.008, Vector3(0.58, top + 0.05, -1.9), brass)
+	# glass pastry case
+	var cxp := 1.3
+	box(Vector3(0.44, 0.02, 0.3), Vector3(cxp, top + 0.01, -2.22), dsteel)
+	for sx in [-0.21, 0.21]:
+		for sz in [-0.14, 0.14]:
+			box(Vector3(0.012, 0.3, 0.012), Vector3(cxp + sx, top + 0.17, -2.22 + sz), steel)
+	box(Vector3(0.44, 0.012, 0.3), Vector3(cxp, top + 0.32, -2.22), steel)
+	box(Vector3(0.43, 0.29, 0.005), Vector3(cxp, top + 0.17, -2.07), glass)
+	box(Vector3(0.43, 0.29, 0.005), Vector3(cxp, top + 0.17, -2.37), glass)
+	box(Vector3(0.005, 0.29, 0.29), Vector3(cxp - 0.215, top + 0.17, -2.22), glass)
+	box(Vector3(0.005, 0.29, 0.29), Vector3(cxp + 0.215, top + 0.17, -2.22), glass)
+	box(Vector3(0.38, 0.008, 0.24), Vector3(cxp, top + 0.17, -2.22), steel)
+	var pastry := [Color(0.62, 0.38, 0.14), Color(0.85, 0.65, 0.3), Color(0.42, 0.2, 0.08)]
+	for i in 6:
+		var sph := sphere(0.032, Vector3(cxp - 0.15 + (i % 3) * 0.15, top + 0.05 + (0.15 if i >= 3 else 0.0), -2.18 + (0.04 if i % 2 else -0.04)), _plain(pastry[i % 3], 0.8))
+		sph.scale = Vector3(1, 0.6, 1)
+	# tea urn (samovar) on the back unit, with a glass level gauge and a tap
+	var ux := 1.82
+	cylinder(0.12, 0.13, 0.4, Vector3(ux, 0.96 + 0.2, -3.06), steel)
+	cylinder(0.13, 0.12, 0.05, Vector3(ux, 0.96 + 0.42, -3.06), steel)
+	cylinder(0.04, 0.04, 0.03, Vector3(ux, 0.96 + 0.46, -3.06), dsteel)
+	cylinder(0.014, 0.014, 0.1, Vector3(ux, 0.96 + 0.18, -2.93), steel).rotation.x = PI / 2
+	box(Vector3(0.02, 0.06, 0.02), Vector3(ux, 0.96 + 0.15, -2.88), black)
+	box(Vector3(0.012, 0.22, 0.012), Vector3(ux + 0.115, 0.96 + 0.22, -3.0), glass)
+	_steam(Vector3(ux, 0.96 + 0.5, -3.06), 0.5, 6)
+	# sugar/cup station: cup tower, napkin holder, sugar jar with spoon
+	for i in 6:
+		cylinder(0.03, 0.026, 0.05, Vector3(2.18, 0.96 + 0.03 + i * 0.045, -3.06), _plain(Color(0.9, 0.88, 0.82), 0.3))
+	box(Vector3(0.08, 0.1, 0.06), Vector3(2.3, 0.96 + 0.05, -3.0), steel)
+	box(Vector3(0.07, 0.006, 0.05), Vector3(2.3, 0.96 + 0.105, -3.0), white)
+	cylinder(0.05, 0.05, 0.1, Vector3(2.05, 0.96 + 0.05, -2.92), _glass(Color(0.85, 0.85, 0.85, 0.45)))
+	cylinder(0.046, 0.046, 0.06, Vector3(2.05, 0.96 + 0.035, -2.92), white)
+	# apron and towel on a hook rail by the bar, the waiter's tray on its own hook
+	box(Vector3(0.32, 0.03, 0.03), Vector3(0.26, 1.7, BACK_Z + 0.03), dsteel)
+	for hx in [0.14, 0.26, 0.38]:
+		box(Vector3(0.015, 0.015, 0.05), Vector3(hx, 1.67, BACK_Z + 0.05), brass)
+	box(Vector3(0.2, 0.34, 0.012), Vector3(0.15, 1.5, BACK_Z + 0.06), _plain(Color(0.1, 0.25, 0.18), 0.9))    # apron
+	box(Vector3(0.12, 0.24, 0.01), Vector3(0.38, 1.54, BACK_Z + 0.06), _plain(Color(0.85, 0.82, 0.74), 0.95)) # towel
+	cylinder(0.15, 0.15, 0.01, Vector3(0.26, 1.35, BACK_Z + 0.035), steel).rotation.x = PI / 2          # tray hanging
+	# professional counter edge: brass kick rail exists; add a steel trim on the counter lip and under-counter glass fronts
+	_sb(Vector3(1.95, 0.012, 0.012), Vector3(1.375, top - 0.003, -1.79), steel)
 
 # ------------------------------------------------------------------ kitchen, roshan, signs
 
-const KX := -2.45        # the kitchen is built around this x so it shows through the doorway
 
 func _tile_mat(c: Color, grout: Color, per_metre: float) -> StandardMaterial3D:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
@@ -319,138 +477,6 @@ func _tile_mat(c: Color, grout: Color, per_metre: float) -> StandardMaterial3D:
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3(per_metre, per_metre, per_metre)
 	return m
-
-func _kitchen() -> void:
-	var tile := _tile_mat(Color(0.78, 0.82, 0.74), Color(0.45, 0.47, 0.42), 6.0)
-	var floor_t := _tile_mat(Color(0.5, 0.2, 0.14), Color(0.22, 0.12, 0.09), 4.0)
-	var plaster := _plain(Color(0.7, 0.62, 0.5), 0.9)
-	var steel := _plain(Color(0.7, 0.72, 0.74), 0.3, 0.7)
-	var dsteel := _plain(Color(0.28, 0.29, 0.3), 0.4, 0.6)
-	var black := _plain(Color(0.04, 0.04, 0.045), 0.5)
-	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
-	var brass := _plain(Color(0.78, 0.6, 0.25), 0.35, 0.6)
-	var x0 := -3.45
-	var x1 := -1.45
-	var z0 := BACK_Z - 0.1
-	var z1 := -4.65
-	var cx := (x0 + x1) * 0.5
-	var cz := (z0 + z1) * 0.5
-	box(Vector3(x1 - x0, 0.1, z0 - z1), Vector3(cx, -0.05, cz), floor_t)
-	box(Vector3(x1 - x0, 0.06, z0 - z1), Vector3(cx, 2.78, cz), plaster)
-	box(Vector3(x1 - x0, 2.8, 0.06), Vector3(cx, 1.4, z1 - 0.03), tile)          # back wall
-	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x0 - 0.03, 1.4, cz), tile)           # left wall
-	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x1 + 0.03, 1.4, cz), plaster)        # right wall
-	box(Vector3(x1 - x0, 0.05, 0.03), Vector3(cx, 1.55, z1 + 0.015), dsteel)      # tile cap rail
-	# range with four burners and a pot, a kettle and a frying pan
-	box(Vector3(0.95, 0.86, 0.58), Vector3(KX, 0.43, z1 + 0.32), steel)
-	box(Vector3(0.99, 0.03, 0.62), Vector3(KX, 0.875, z1 + 0.32), dsteel)
-	for i in 4:
-		var bx := KX + (-0.22 if i % 2 == 0 else 0.22)
-		var bz := z1 + 0.32 + (-0.14 if i < 2 else 0.14)
-		cylinder(0.075, 0.075, 0.012, Vector3(bx, 0.897, bz), black)
-		cylinder(0.035, 0.035, 0.016, Vector3(bx, 0.9, bz), _glow(Color(0.2, 0.45, 1.0), 2.5))
-	for i in 4:
-		cylinder(0.02, 0.02, 0.02, Vector3(KX - 0.33 + i * 0.22, 0.62, z1 + 0.62), black).rotation.x = PI / 2
-	box(Vector3(0.42, 0.5, 0.02), Vector3(KX, 0.4, z1 + 0.62), black)               # oven door
-	box(Vector3(0.3, 0.02, 0.03), Vector3(KX, 0.62, z1 + 0.64), chrome_of(steel))
-	var pot := cylinder(0.14, 0.13, 0.22, Vector3(KX - 0.22, 1.01, z1 + 0.18), dsteel)
-	cylinder(0.145, 0.145, 0.02, Vector3(KX - 0.22, 1.13, z1 + 0.18), steel)
-	sphere(0.02, Vector3(KX - 0.22, 1.16, z1 + 0.18), black)
-	_box_rot(Vector3(0.12, 0.02, 0.025), Vector3(KX - 0.40, 1.0, z1 + 0.18), black)
-	_box_rot(Vector3(0.12, 0.02, 0.025), Vector3(KX - 0.04, 1.0, z1 + 0.18), black)
-	# tea kettle (barrad) with a long spout
-	var kb := cylinder(0.075, 0.1, 0.12, Vector3(KX + 0.22, 0.96, z1 + 0.18), brass)
-	cylinder(0.04, 0.075, 0.07, Vector3(KX + 0.22, 1.055, z1 + 0.18), brass)
-	cylinder(0.012, 0.012, 0.18, Vector3(KX + 0.13, 1.02, z1 + 0.18), brass).rotation.z = 0.7
-	sphere(0.016, Vector3(KX + 0.22, 1.11, z1 + 0.18), black)
-	var pan := cylinder(0.11, 0.095, 0.035, Vector3(KX + 0.22, 0.925, z1 + 0.46), black)
-	_box_rot(Vector3(0.22, 0.012, 0.03), Vector3(KX + 0.44, 0.93, z1 + 0.46), black)
-	_steam(Vector3(KX - 0.22, 1.2, z1 + 0.18), 0.5, 8)
-	_steam(Vector3(KX + 0.15, 1.17, z1 + 0.15), 0.35, 5)
-	# hood and flue
-	box(Vector3(1.0, 0.28, 0.5), Vector3(KX, 1.95, z1 + 0.27), steel)
-	box(Vector3(0.28, 0.7, 0.28), Vector3(KX, 2.45, z1 + 0.17), steel)
-	box(Vector3(0.9, 0.03, 0.02), Vector3(KX, 1.83, z1 + 0.52), dsteel)
-	# rail with hanging pans and ladles
-	cylinder(0.01, 0.01, 1.3, Vector3(KX - 0.9, 1.58, z1 + 0.05), dsteel).rotation.z = PI / 2
-	for i in 5:
-		var hx := KX - 1.35 + i * 0.22
-		var kind := i % 3
-		if kind == 0:
-			cylinder(0.1, 0.1, 0.025, Vector3(hx, 1.38, z1 + 0.07), black).rotation.x = PI / 2
-			box(Vector3(0.025, 0.15, 0.02), Vector3(hx, 1.53, z1 + 0.06), black)
-		elif kind == 1:
-			sphere(0.055, Vector3(hx, 1.43, z1 + 0.08), steel).scale = Vector3(1, 1, 0.55)
-			cylinder(0.008, 0.008, 0.2, Vector3(hx, 1.52, z1 + 0.07), steel)
-		else:
-			cylinder(0.075, 0.07, 0.1, Vector3(hx, 1.42, z1 + 0.08), brass)
-			box(Vector3(0.02, 0.12, 0.012), Vector3(hx, 1.52, z1 + 0.07), brass)
-	# worktable on the left with chopped veg and a tea tray
-	box(Vector3(0.6, 0.04, 0.5), Vector3(x0 + 0.4, 0.86, -3.95), dsteel)
-	for sx in [-0.26, 0.26]:
-		for sz in [-0.2, 0.2]:
-			box(Vector3(0.03, 0.84, 0.03), Vector3(x0 + 0.4 + sx, 0.42, -3.95 + sz), dsteel)
-	box(Vector3(0.3, 0.015, 0.22), Vector3(x0 + 0.4, 0.89, -3.95), _plain(Color(0.6, 0.45, 0.25), 0.7))
-	for i in 3:
-		sphere(0.035, Vector3(x0 + 0.33 + i * 0.07, 0.93, -3.95), _plain([Color(0.75, 0.1, 0.08), Color(0.15, 0.4, 0.1), Color(0.9, 0.7, 0.1)][i], 0.6))
-	var tg := _glass(Color(0.55, 0.2, 0.03, 0.85))
-	for i in 4:
-		cylinder(0.026, 0.02, 0.065, Vector3(x0 + 0.25 + (i % 2) * 0.12, 0.915, -4.12 + (i / 2) * 0.1), tg)
-	# shelf with glasses and cups on the left wall
-	for y in [1.2, 1.7]:
-		box(Vector3(0.22, 0.035, 1.0), Vector3(x0 + 0.12, y, -4.1), dark)
-	var cupm := _plain(Color(0.88, 0.86, 0.8), 0.3)
-	for i in 7:
-		cylinder(0.035, 0.026, 0.05, Vector3(x0 + 0.12, 1.245, -3.7 - i * 0.14), cupm)
-		cylinder(0.026, 0.02, 0.065, Vector3(x0 + 0.12, 1.752, -3.7 - i * 0.14), tg)
-	# sink and drying rack on the right, stack of plates
-	box(Vector3(0.55, 0.85, 0.7), Vector3(x1 - 0.3, 0.425, -4.15), steel)
-	box(Vector3(0.45, 0.02, 0.55), Vector3(x1 - 0.3, 0.86, -4.15), _plain(Color(0.12, 0.13, 0.14), 0.3, 0.7))
-	cylinder(0.012, 0.012, 0.28, Vector3(x1 - 0.12, 1.0, -4.15), steel)
-	cylinder(0.01, 0.01, 0.14, Vector3(x1 - 0.2, 1.14, -4.15), steel).rotation.z = PI / 2
-	for i in 6:
-		cylinder(0.09, 0.09, 0.012, Vector3(x1 - 0.3, 0.9 + i * 0.014, -3.88), cupm)
-	# hanging bulb and a warm light so the room glows through the doorway
-	cylinder(0.003, 0.003, 0.5, Vector3(KX - 0.1, 2.5, -3.95), black)
-	sphere(0.045, Vector3(KX - 0.1, 2.22, -3.95), _glow(Color(1.0, 0.82, 0.5), 3.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var kl := OmniLight3D.new()
-	kl.position = Vector3(KX - 0.1, 2.15, -3.95)
-	kl.omni_range = 3.4
-	kl.light_energy = 1.3
-	kl.light_color = Color(1.0, 0.8, 0.55)
-	kl.light_specular = 0.15
-	add_child(kl)
-	var fl := OmniLight3D.new()
-	fl.position = Vector3(KX, 0.95, z1 + 0.45)
-	fl.omni_range = 1.1
-	fl.light_energy = 0.7
-	fl.light_color = Color(0.35, 0.55, 1.0)
-	fl.light_specular = 0.0
-	add_child(fl)
-	# louvred half-doors (café style swing doors), slightly ajar
-	for side in [-1, 1]:
-		var pv := Node3D.new()
-		pv.position = Vector3(-2.1 + side * 0.34, 0, BACK_Z + 0.02)
-		pv.rotation.y = side * -0.35
-		add_child(pv)
-		_mesh(_bm(Vector3(0.02, 0.05, 0.34)).call(), dark, Vector3(0, 0, 0), pv).visible = false
-		for i in 9:
-			var sl := _mesh(_bm(Vector3(0.34, 0.016, 0.05)).call(), dark, Vector3(-side * 0.17, 0.56 + i * 0.1, 0.0), pv)
-			sl.rotation.x = -0.6
-		for ex in [0.0, -side * 0.34]:
-			_mesh(_bm(Vector3(0.03, 0.95, 0.03)).call(), dark, Vector3(ex, 1.02, 0.0), pv)
-		_mesh(_bm(Vector3(0.34, 0.04, 0.03)).call(), dark, Vector3(-side * 0.17, 0.55, 0.0), pv)
-		_mesh(_bm(Vector3(0.34, 0.04, 0.03)).call(), dark, Vector3(-side * 0.17, 1.5, 0.0), pv)
-	# the cook: stands at the range with his back to the room, in a white apron
-	var cook := Person.new()
-	cook.standing = true
-	cook.position = Vector3(KX + 0.05, 0, -3.98)
-	cook.rotation.y = PI
-	cook.cloth_tint = Color(0.9, 0.88, 0.82)
-	cook.fabrics = ["f003", "f003", "f003"]
-	cook.colours = [Color(0.9, 0.9, 0.86), Color(0.2, 0.2, 0.22), Color(0.05, 0.04, 0.03)]
-	cook.setup(P14, Color(0.92, 0.92, 0.9))
-	add_child(cook)
 
 func chrome_of(m: Material) -> Material:
 	return m
@@ -532,50 +558,126 @@ func _roshan() -> void:
 
 # ---- enamel / painted metal signs
 
+## A painted enamel sign texture: grain, soft vignette, a painted inner line, rust at the corners and scratches.
+func _sign_tex(w: int, h: int, bg: Color, line: Color, edge: Color, seed_v: int, rect_line := true, round_px := 14) -> ImageTexture:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var nz := FastNoiseLite.new()
+	nz.seed = seed_v
+	nz.frequency = 0.05
+	var rust := Color(0.42, 0.2, 0.08)
+	var rline := maxi(2, int(h * 0.025))
+	var inset := maxi(6, int(h * 0.09))
+	for y in h:
+		for x in w:
+			# rounded corner mask
+			var dx := maxf(maxf(round_px - x, x - (w - 1 - round_px)), 0.0)
+			var dy := maxf(maxf(round_px - y, y - (h - 1 - round_px)), 0.0)
+			if dx * dx + dy * dy > round_px * round_px:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var ed := minf(minf(x, w - 1 - x), minf(y, h - 1 - y))
+			var c := bg
+			var n := nz.get_noise_2d(x, y)
+			c = c.darkened(0.06 + 0.07 * absf(n)) if n < 0.0 else c.lightened(0.04 * n)
+			c = c.darkened(clampf(1.0 - ed / (h * 0.5), 0.0, 1.0) * 0.12)       # vignette
+			c *= 0.96 + 0.04 * rng.randf()                                       # grain
+			# rim of bare edge colour
+			if ed < 3:
+				c = edge
+			# painted inner border line
+			if rect_line and ed >= inset and ed < inset + rline:
+				c = line
+			# rust creeping in from the edges, stronger near corners
+			var corner := 1.0 - clampf(minf(float(x), w - 1.0 - x) / (w * 0.3), 0.0, 1.0) * clampf(minf(float(y), h - 1.0 - y) / (h * 0.5), 0.0, 1.0)
+			var r := nz.get_noise_2d(x * 2.3 + 90.0, y * 2.3) * 0.5 + 0.5
+			if r * corner > 0.55 and ed < h * 0.3:
+				c = c.lerp(rust, clampf((r * corner - 0.55) * 4.0, 0.0, 0.9))
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
+	for i in 5:   # scratches
+		var sx := rng.randi_range(8, w - 30)
+		var sy := rng.randi_range(8, h - 8)
+		for k in rng.randi_range(8, 24):
+			var px := sx + k
+			var py := sy + int(k * 0.15)
+			if px < w and py < h and img.get_pixel(px, py).a > 0.5:
+				img.set_pixel(px, py, img.get_pixel(px, py).lightened(0.18))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
 func _plate(text: String, pos: Vector3, yaw: float, size: Vector2, bg: Color, fg: Color, fsize: int, border: Color, tilt := 0.0, glow := false) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	root.basis = Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), tilt)
 	add_child(root)
-	_mesh(_bm(Vector3(size.x, size.y, 0.012)).call(), _plain(border, 0.3, 0.4), Vector3(0, 0, 0.006), root)
-	var face := _plain(bg, 0.28, 0.1)
+	var px := int(size.x * 480.0)
+	var py := int(size.y * 480.0)
+	var seed_v := absi(hash(text)) % 9999
+	var face_tex := _sign_tex(px, py, bg, fg if not glow else bg, border, seed_v)
+	var back_tex := _sign_tex(px + 6, py + 6, Color(0.2, 0.2, 0.22), Color(0.2, 0.2, 0.22), Color(0.3, 0.3, 0.32), seed_v + 1, false)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_texture = face_tex
+	fm.roughness = 0.35
+	fm.metallic = 0.15
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	fm.alpha_scissor_threshold = 0.5
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if glow:
-		face = _glow(bg, 1.4)
-	_mesh(_bm(Vector3(size.x - 0.03, size.y - 0.03, 0.008)).call(), face, Vector3(0, 0, 0.011), root)
-	var rv := _plain(Color(0.72, 0.62, 0.4), 0.3, 0.7)
+		fm.emission_enabled = true
+		fm.emission_texture = face_tex
+		fm.emission_energy_multiplier = 1.2
+	var bm := fm.duplicate() as StandardMaterial3D
+	bm.albedo_texture = back_tex
+	bm.emission_enabled = false
+	# thin sheet of metal (a box gives it an edge), then the painted face
+	var body: Mesh = _bm(Vector3(size.x - 0.02, size.y - 0.02, 0.01)).call()
+	_mesh(body, _plain(Color(0.25, 0.25, 0.27), 0.5, 0.6), Vector3(0, 0, 0.005), root)
+	var q := QuadMesh.new()
+	q.size = size
+	_mesh(q, fm, Vector3(0, 0, 0.0108), root)
+	# raised lip and shadow gap so it reads as a real sheet
+	var lip: Mesh = _bm(Vector3(size.x + 0.01, size.y + 0.01, 0.004)).call()
+	_mesh(lip, _plain(Color(0.12, 0.12, 0.13), 0.6, 0.4), Vector3(0, 0, 0.002), root)
+	var shq := QuadMesh.new()
+	shq.size = size + Vector2(0.05, 0.05)
+	var shm := StandardMaterial3D.new()
+	shm.albedo_color = Color(0, 0, 0, 0.32)
+	shm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var shi := _mesh(shq, shm, Vector3(0.012, -0.012, -0.001), root)
+	shi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rv := _plain(Color(0.62, 0.55, 0.42), 0.35, 0.7)
 	for cx in [-1, 1]:
 		for cy in [-1, 1]:
 			var r := SphereMesh.new()
-			r.radius = 0.007
-			r.height = 0.014
+			r.radius = 0.0065
+			r.height = 0.008
 			r.radial_segments = 8
-			r.rings = 4
-			_mesh(r, rv, Vector3(cx * (size.x * 0.5 - 0.016), cy * (size.y * 0.5 - 0.016), 0.016), root)
-	# a little rust and wear along the bottom edge
-	var rust := _plain(Color(0.35, 0.16, 0.07), 0.9)
-	for i in 4:
-		var rw := 0.012 + 0.01 * ((i * 7) % 3)
-		_mesh(_bm(Vector3(rw, rw * 1.6, 0.002)).call(), rust, Vector3(-size.x * 0.4 + i * size.x * 0.27, -size.y * 0.5 + 0.02 + 0.006 * (i % 2), 0.0155), root)
+			r.rings = 3
+			_mesh(r, rv, Vector3(cx * (size.x * 0.5 - 0.02), cy * (size.y * 0.5 - 0.02), 0.0115), root)
 	var l := Label3D.new()
 	l.text = text
 	l.font = FONT
 	l.font_size = fsize
 	l.pixel_size = 0.002
 	l.modulate = fg
-	l.outline_size = 0
-	l.position = Vector3(0, 0, 0.0165)
+	l.outline_size = 1
+	l.outline_modulate = fg.darkened(0.5)
+	l.position = Vector3(0, 0, 0.0125)
 	l.double_sided = false
 	l.shaded = not glow
+	l.line_spacing = -4
 	root.add_child(l)
 	return root
 
 func _signs() -> void:
 	var chain := _plain(Color(0.2, 0.2, 0.2), 0.5, 0.7)
 	# above the kitchen door
-	_plate("المطبخ", Vector3(-2.1, 2.42, BACK_Z + 0.012), 0.0, Vector2(0.64, 0.2), Color(0.05, 0.28, 0.2), Color(0.96, 0.92, 0.78), 66, Color(0.85, 0.82, 0.7))
-	_plate("للعاملين فقط", Vector3(-2.1, 2.2, BACK_Z + 0.012), 0.0, Vector2(0.44, 0.1), Color(0.7, 0.08, 0.06), Color(1, 1, 1), 34, Color(0.9, 0.9, 0.9))
+	_plate("دورة المياه", Vector3(-2.1, 2.42, BACK_Z + 0.012), 0.0, Vector2(0.64, 0.2), Color(0.08, 0.25, 0.5), Color(1, 1, 1), 60, Color(0.9, 0.9, 0.9))
+	_plate("WC", Vector3(-2.1, 2.22, BACK_Z + 0.012), 0.0, Vector2(0.22, 0.1), Color(0.92, 0.92, 0.9), Color(0.08, 0.25, 0.5), 44, Color(0.08, 0.25, 0.5))
 	# no smoking, right wall
-	_plate("ممنوع\nالتدخين", Vector3(2.335, 1.7, 1.75), -PI / 2, Vector2(0.5, 0.32), Color(0.95, 0.94, 0.9), Color(0.75, 0.06, 0.05), 52, Color(0.75, 0.06, 0.05), -0.02)
+	_plate("ممنوع\nالتدخين", Vector3(2.335, 1.78, 1.18), -PI / 2, Vector2(0.42, 0.3), Color(0.95, 0.94, 0.9), Color(0.75, 0.06, 0.05), 52, Color(0.75, 0.06, 0.05), -0.02)
 	# enamel advert
 	_plate("قهوة وشاي\nعلى الفحم", Vector3(2.335, 1.55, -0.62), -PI / 2, Vector2(0.5, 0.34), Color(0.74, 0.12, 0.08), Color(0.98, 0.93, 0.8), 46, Color(0.96, 0.9, 0.72), 0.015)
 	# hanging pay sign over the counter
@@ -712,17 +814,241 @@ func _hand(length: float, width: float, cy: float, col: Color) -> Node3D:
 	_mesh(m, _plain(col, 0.6), Vector3(0, length / 2 - 0.01, 0), pivot)
 	return pivot
 
+## A gallery-style framed picture: wooden frame with a gilded inner lip, cream mat, glass sheen,
+## a brass title plate and a small brass picture light on an arm.
 func _poster(tex: Texture2D, pos: Vector3, yaw: float) -> void:
-	var frame := _wood(Color(0.07, 0.04, 0.02), Color(0.2, 0.12, 0.06), 0.5)
-	var f := box(Vector3(0.5, 0.72, 0.04), pos, frame)
-	f.rotation.y = yaw
-	var m := _plain(Color(0.9, 0.88, 0.85), 0.8)
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	add_child(root)
+	var wood := _wood(Color(0.06, 0.03, 0.015), Color(0.2, 0.11, 0.05), 0.4)
+	var gold := _plain(Color(0.8, 0.62, 0.26), 0.3, 0.8)
+	var brass := _plain(Color(0.7, 0.55, 0.25), 0.3, 0.8)
+	var W := 0.58
+	var H := 0.8
+	var bar := 0.045
+	for sd in [-1, 1]:
+		_mesh(_bm(Vector3(bar, H, 0.04)).call(), wood, Vector3(sd * (W * 0.5 - bar * 0.5), 0, 0), root)
+		_mesh(_bm(Vector3(W, bar, 0.04)).call(), wood, Vector3(0, sd * (H * 0.5 - bar * 0.5), 0), root)
+	# gilded inner lip
+	var lw := W - bar * 2
+	var lh := H - bar * 2
+	for sd in [-1, 1]:
+		_mesh(_bm(Vector3(0.008, lh, 0.045)).call(), gold, Vector3(sd * (lw * 0.5 - 0.004), 0, 0.001), root)
+		_mesh(_bm(Vector3(lw, 0.008, 0.045)).call(), gold, Vector3(0, sd * (lh * 0.5 - 0.004), 0.001), root)
+	# back board, mat, artwork and glass
+	_mesh(_bm(Vector3(W - 0.02, H - 0.02, 0.01)).call(), _plain(Color(0.08, 0.06, 0.05), 0.9), Vector3(0, 0, -0.012), root)
+	var mq := QuadMesh.new()
+	mq.size = Vector2(lw - 0.016, lh - 0.016)
+	_mesh(mq, _plain(Color(0.93, 0.9, 0.82), 0.95), Vector3(0, 0, 0.0), root)
+	var m := _plain(Color(0.95, 0.93, 0.9), 0.75)
 	m.albedo_texture = tex
 	var q := QuadMesh.new()
 	q.size = Vector2(0.42, 0.64)
-	var mi := _mesh(q, m, pos + Vector3(0, 0, 0), self)
-	mi.rotation.y = yaw
-	mi.position += Vector3(sin(yaw), 0, cos(yaw)) * 0.022
+	_mesh(q, m, Vector3(0, 0, 0.002), root)
+	var inner: Mesh = _bm(Vector3(0.434, 0.654, 0.002)).call()
+	_mesh(inner, _plain(Color(0.12, 0.09, 0.06), 0.9), Vector3(0, 0, 0.0008), root)
+	var gq := QuadMesh.new()
+	gq.size = Vector2(lw - 0.016, lh - 0.016)
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.85, 0.92, 1.0, 0.07)
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.roughness = 0.04
+	gm.metallic_specular = 1.0
+	var gi := _mesh(gq, gm, Vector3(0, 0, 0.0045), root)
+	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# brass title plate on the lower rail
+	_mesh(_bm(Vector3(0.11, 0.02, 0.006)).call(), brass, Vector3(0, -H * 0.5 + bar * 0.5, 0.022), root)
+	# picture light: wall plate, arm, shade with a warm glowing underside
+	var warm := _glow(Color(1.0, 0.85, 0.55), 2.2)
+	_mesh(_bm(Vector3(0.03, 0.03, 0.01)).call(), brass, Vector3(0, H * 0.5 + 0.03, -0.012), root)
+	var arm := _mesh(_bm(Vector3(0.012, 0.012, 0.11)).call(), brass, Vector3(0, H * 0.5 + 0.035, 0.045), root)
+	var shade := CylinderMesh.new()
+	shade.top_radius = 0.018
+	shade.bottom_radius = 0.018
+	shade.height = 0.26
+	var sh := _mesh(shade, brass, Vector3(0, H * 0.5 + 0.035, 0.1), root)
+	sh.rotation.z = PI / 2
+	var under := _mesh(_bm(Vector3(0.24, 0.003, 0.025)).call(), warm, Vector3(0, H * 0.5 + 0.018, 0.1), root)
+	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a soft cone of light on the picture
+	var cone := QuadMesh.new()
+	cone.size = Vector2(0.5, 0.5)
+	var cm := StandardMaterial3D.new()
+	cm.albedo_color = Color(1.0, 0.85, 0.55, 0.07)
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var cmi := _mesh(cone, cm, Vector3(0, 0.1, 0.006), root)
+	cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Dark slate with chalk smudges and dust, used for the menu board.
+func _slate_tex(w: int, h: int) -> ImageTexture:
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var nz := FastNoiseLite.new()
+	nz.seed = 11
+	nz.frequency = 0.03
+	var n2 := FastNoiseLite.new()
+	n2.seed = 5
+	n2.frequency = 0.5
+	for y in h:
+		for x in w:
+			var c := Color(0.055, 0.085, 0.075)
+			c = c.lightened(0.5 * clampf(nz.get_noise_2d(x, y) * 0.5 + 0.1, 0.0, 0.25))       # old chalk dust
+			c = c.lightened(0.08 * maxf(n2.get_noise_2d(x, y), 0.0))                               # grain
+			var ed := minf(minf(x, w - 1 - x), minf(y, h - 1 - y))
+			c = c.darkened(clampf(1.0 - ed / (w * 0.15), 0.0, 1.0) * 0.25)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+func _menu_board(pos: Vector3, yaw: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	add_child(root)
+	var wood := _wood(Color(0.06, 0.03, 0.015), Color(0.22, 0.12, 0.05), 0.4)
+	var gold := _plain(Color(0.8, 0.62, 0.26), 0.3, 0.8)
+	var W := 0.66
+	var H := 0.9
+	var bar := 0.045
+	for sd in [-1, 1]:
+		_mesh(_bm(Vector3(bar, H, 0.04)).call(), wood, Vector3(sd * (W * 0.5 - bar * 0.5), 0, 0), root)
+		_mesh(_bm(Vector3(W, bar, 0.04)).call(), wood, Vector3(0, sd * (H * 0.5 - bar * 0.5), 0), root)
+	var sw := W - bar * 2
+	var sh := H - bar * 2
+	var sm := _plain(Color.WHITE, 0.95)
+	sm.albedo_texture = _slate_tex(192, 256)
+	var q := QuadMesh.new()
+	q.size = Vector2(sw, sh)
+	_mesh(q, sm, Vector3(0, 0, 0.012), root)
+	_mesh(_bm(Vector3(W - 0.02, H - 0.02, 0.01)).call(), _plain(Color(0.05, 0.05, 0.05), 0.9), Vector3(0, 0, -0.01), root)
+	# chalk ledge with chalk and a duster
+	_mesh(_bm(Vector3(W + 0.04, 0.025, 0.09)).call(), wood, Vector3(0, -H * 0.5 - 0.012, 0.045), root)
+	var chalk := _plain(Color(0.92, 0.92, 0.88), 0.95)
+	for i in 3:
+		var cl := _mesh(CylinderMesh.new(), chalk, Vector3(-0.18 + i * 0.05, -H * 0.5 + 0.005, 0.05), root)
+		(cl.mesh as CylinderMesh).top_radius = 0.006
+		(cl.mesh as CylinderMesh).bottom_radius = 0.006
+		(cl.mesh as CylinderMesh).height = 0.05 - i * 0.008
+		cl.rotation.z = PI / 2
+		cl.rotation.y = 0.4 * i
+	_mesh(_bm(Vector3(0.08, 0.025, 0.04)).call(), _plain(Color(0.35, 0.25, 0.15), 0.9), Vector3(0.2, -H * 0.5 + 0.0, 0.05), root)
+	# lettering
+	var cream := Color(0.94, 0.93, 0.86)
+	var yel := Color(0.98, 0.84, 0.45)
+	var head := Label3D.new()
+	head.text = "قائمة المشروبات"
+	head.font = FONT
+	head.font_size = 40
+	head.pixel_size = 0.0016
+	head.modulate = yel
+	head.outline_size = 1
+	head.outline_modulate = yel.darkened(0.6)
+	head.position = Vector3(0, 0.33, 0.0135)
+	head.double_sided = false
+	root.add_child(head)
+	# a double rule under the title
+	for dy in [0.275, 0.268]:
+		_mesh(_bm(Vector3(sw - 0.1, 0.002, 0.001)).call(), _plain(Color(0.9, 0.85, 0.65), 0.9), Vector3(0, dy, 0.0125), root)
+	var items := ["قهوة عربية", "شاي بالنعناع", "نسكافيه", "عصير طازج", "ماء بارد"]
+	var prices := ["٢", "١", "٣", "٣", "١"]
+	for i in items.size():
+		var y := 0.17 - i * 0.1
+		var li := Label3D.new()
+		li.text = items[i]
+		li.font = FONT
+		li.font_size = 38
+		li.pixel_size = 0.0016
+		li.modulate = cream
+		li.position = Vector3(sw * 0.5 - 0.04, y, 0.0135)
+		li.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		li.double_sided = false
+		root.add_child(li)
+		var lp := Label3D.new()
+		lp.text = prices[i]
+		lp.font = FONT
+		lp.font_size = 40
+		lp.pixel_size = 0.0016
+		lp.modulate = yel
+		lp.position = Vector3(-sw * 0.5 + 0.08, y, 0.0135)
+		lp.double_sided = false
+		root.add_child(lp)
+		# dotted leader between name and price
+		for k in 8:
+			_mesh(_bm(Vector3(0.006, 0.006, 0.001)).call(), _plain(Color(0.8, 0.8, 0.75), 0.9), Vector3(-sw * 0.5 + 0.13 + k * 0.022, y - 0.022, 0.0125), root)
+	# small chalk sun/steam-cup doodle at the bottom
+	var foot := Label3D.new()
+	foot.text = "شاي على الفحم ☕"
+	foot.font = FONT
+	foot.font_size = 30
+	foot.pixel_size = 0.0016
+	foot.modulate = Color(0.7, 0.85, 0.75)
+	foot.position = Vector3(0, -0.34, 0.0135)
+	foot.double_sided = false
+	root.add_child(foot)
+
+## Gilded calligraphy panel: carved gold frame, green damask panel, gold lettering and corner roundels.
+func _gilded(text: String, pos: Vector3, yaw: float, size: Vector2) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	add_child(root)
+	var gold := _plain(Color(0.84, 0.66, 0.26), 0.28, 0.85)
+	var dgold := _plain(Color(0.55, 0.4, 0.14), 0.4, 0.7)
+	var W := size.x
+	var H := size.y
+	var bar := 0.045
+	for sd in [-1, 1]:
+		_mesh(_bm(Vector3(bar, H, 0.035)).call(), gold, Vector3(sd * (W * 0.5 - bar * 0.5), 0, 0), root)
+		_mesh(_bm(Vector3(W, bar, 0.035)).call(), gold, Vector3(0, sd * (H * 0.5 - bar * 0.5), 0), root)
+		_mesh(_bm(Vector3(0.012, H - 0.09, 0.044)).call(), dgold, Vector3(sd * (W * 0.5 - bar - 0.006), 0, 0), root)
+		_mesh(_bm(Vector3(W - 0.09, 0.012, 0.044)).call(), dgold, Vector3(0, sd * (H * 0.5 - bar - 0.006), 0), root)
+	# damask panel
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var c := Color(0.05, 0.17, 0.12)
+			var dd := absf(fmod(x + y, 32.0) - 16.0) + absf(fmod(x - y + 64.0, 32.0) - 16.0)
+			if dd < 5.0:
+				c = Color(0.09, 0.27, 0.19)
+			if dd < 1.8:
+				c = Color(0.15, 0.38, 0.27)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var pm := _plain(Color.WHITE, 0.85)
+	pm.albedo_texture = ImageTexture.create_from_image(img)
+	pm.uv1_scale = Vector3(W * 8.0, H * 8.0, 1.0)
+	var q := QuadMesh.new()
+	q.size = Vector2(W - bar * 2 - 0.02, H - bar * 2 - 0.02)
+	_mesh(q, pm, Vector3(0, 0, 0.012), root)
+	_mesh(_bm(Vector3(W - 0.02, H - 0.02, 0.01)).call(), _plain(Color(0.04, 0.03, 0.02), 0.9), Vector3(0, 0, -0.012), root)
+	# corner roundels and side diamonds
+	for cx in [-1, 1]:
+		for cy in [-1, 1]:
+			var sp := SphereMesh.new()
+			sp.radius = 0.02
+			sp.height = 0.03
+			_mesh(sp, gold, Vector3(cx * (W * 0.5 - 0.022), cy * (H * 0.5 - 0.022), 0.022), root)
+	for sd in [-1, 1]:
+		var dm := _mesh(_bm(Vector3(0.03, 0.03, 0.006)).call(), gold, Vector3(sd * (W * 0.5 - bar - 0.025), 0, 0.016), root)
+		dm.rotation.z = PI / 4
+	# gold lettering with a flourish above and below
+	var l := Label3D.new()
+	l.text = text
+	l.font = FONT
+	l.font_size = 40
+	l.pixel_size = 0.002
+	l.modulate = Color(0.98, 0.82, 0.38)
+	l.outline_size = 3
+	l.outline_modulate = Color(0.3, 0.18, 0.03)
+	l.position = Vector3(0, 0.0, 0.0145)
+	l.double_sided = false
+	root.add_child(l)
+	for dy in [0.115, -0.115]:
+		_mesh(_bm(Vector3(W * 0.5, 0.004, 0.001)).call(), gold, Vector3(0, dy, 0.0135), root)
+		var dd2 := _mesh(_bm(Vector3(0.016, 0.016, 0.003)).call(), gold, Vector3(0, dy, 0.0145), root)
+		dd2.rotation.z = PI / 4
 
 # ------------------------------------------------------------------ lights
 
@@ -1506,10 +1832,7 @@ func _props() -> void:
 	cut.rotation.z = PI / 2
 	sphere(0.018, Vector3(-2.328, 1.94, 0.86), white).scale = Vector3(0.3, 1.0, 1.0)
 	# calligraphy frame
-	_sb(Vector3(0.03, 0.36, 0.52), Vector3(-2.33, 1.75, -0.3), brass)
-	_sb(Vector3(0.02, 0.3, 0.46), Vector3(-2.318, 1.75, -0.3), _plain(Color(0.04, 0.12, 0.09), 0.8))
-	var cal := _sign("ما شاء الله", Vector3(-2.305, 1.75, -0.3), PI / 2, 34, Color(0.95, 0.8, 0.4))
-	cal.outline_size = 2
+	_gilded("ما شاء الله", Vector3(-2.33, 1.75, -0.3), PI / 2, Vector2(0.62, 0.42))
 	# light switch and socket near the door
 	_sb(Vector3(0.012, 0.08, 0.08), Vector3(-2.345, 1.25, -0.72), white)
 	_sb(Vector3(0.01, 0.03, 0.02), Vector3(-2.34, 1.25, -0.72), _plain(Color(0.7, 0.7, 0.66), 0.4))
