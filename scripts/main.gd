@@ -310,6 +310,10 @@ func _next_turn() -> void:
 	if move.is_empty():
 		_status("%s دق" % NAMES[p])
 		rules.pass_turn()
+		cafe.players[p].react("groan", 1.4)
+		for q in cafe.players:
+			if q != p and q != 0 and randf() < 0.35:
+				cafe.players[q].react("laugh", 1.5)
 		await get_tree().create_timer(0.7).timeout
 	else:
 		await _place(move[0], move[1], p)
@@ -551,6 +555,23 @@ func _step(c: Dictionary, length: float, across: float) -> Array:
 	c["across"] = across
 	return [p + h * length / 2.0, h]
 
+## Others at the table react to a play: a big double or a heavy tile gets a groan or a laugh, a clean play a nod.
+func _table_reactions(player: int, double: bool, t: Vector2i) -> void:
+	for pi in cafe.players:
+		if pi == player or pi == 0:
+			continue
+		var r := randf()
+		var big := double or t.x + t.y >= 9
+		if big and r < 0.35:
+			cafe.players[pi].react("groan", randf_range(1.2, 1.8))
+		elif big and r < 0.55:
+			cafe.players[pi].react("laugh", randf_range(1.4, 2.0))
+		elif r < 0.12:
+			cafe.players[pi].react("nod", randf_range(0.8, 1.2))
+	# the one who played a double enjoys it
+	if double and randf() < 0.5:
+		cafe.players[player].react("laugh", 1.5)
+
 func _place(t: Vector2i, side: int, player: int) -> void:
 	var first := rules.chain.is_empty()
 	var ends := rules.play(t, side)
@@ -576,6 +597,10 @@ func _place(t: Vector2i, side: int, player: int) -> void:
 	var spot := table_root.to_global(target)
 	n.position = table_root.to_local(person.hand_position())
 	n.rotation.y = yaw + randf_range(-0.7, 0.7)
+	for pi in cafe.players:
+		if pi != player and randf() < 0.75:
+			cafe.players[pi].look_at_world(spot, randf_range(0.8, 1.6))
+	_table_reactions(player, double, t)
 	await person.place_tile(n, spot, _bang, yaw)
 
 func _tick() -> void:

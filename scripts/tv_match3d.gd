@@ -922,7 +922,7 @@ func _ceremony(delta: float) -> void:
 		elif ph <= 2:
 			g.position = slot
 			yaw = 0.0
-			g.play("standing_still")
+			g.play("fb_hand_chest" if g.has("fb_hand_chest") else "standing_still")   # hand on heart during the anthems
 		elif ph == 3:
 			g.position = slot
 			if k == 8:

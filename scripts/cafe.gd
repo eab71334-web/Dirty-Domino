@@ -90,6 +90,9 @@ func _ready() -> void:
 	_bar()
 	_decor()
 	_props()
+	_kitchen()
+	_roshan()
+	_signs()
 	_lights()
 	_atmosphere()
 	_felt_logo()
@@ -135,16 +138,26 @@ func _room() -> void:
 	var tiles := _textured(FLOOR_T, 1.25, Color(0.68, 0.65, 0.62), 0.55)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, -0.05, -0.4), tiles)
 	box(Vector3(5, 0.1, 5.8), Vector3(0, 3.05, -0.4), _plain(Color(0.09, 0.08, 0.07), 1.0))
-	box(Vector3(5, 3, 0.1), Vector3(0, 1.5, BACK_Z - 0.05), brick)
-	box(Vector3(5, 0.9, 0.04), Vector3(0, 0.45, BACK_Z + 0.02), paint)
-	box(Vector3(5, 0.04, 0.06), Vector3(0, 0.9, BACK_Z + 0.03), dark)
+	# back wall, with a doorway to the kitchen at x -2.45 .. -1.75
+	box(Vector3(4.25, 3, 0.1), Vector3(0.375, 1.5, BACK_Z - 0.05), brick)
+	box(Vector3(0.05, 3, 0.1), Vector3(-2.475, 1.5, BACK_Z - 0.05), brick)
+	box(Vector3(0.7, 0.9, 0.1), Vector3(-2.1, 2.55, BACK_Z - 0.05), brick)
+	box(Vector3(4.25, 0.9, 0.04), Vector3(0.375, 0.45, BACK_Z + 0.02), paint)
+	box(Vector3(4.25, 0.04, 0.06), Vector3(0.375, 0.9, BACK_Z + 0.03), dark)
+	box(Vector3(0.07, 2.1, 0.12), Vector3(-1.745, 1.05, BACK_Z - 0.02), dark)
+	box(Vector3(0.07, 2.1, 0.12), Vector3(-2.455, 1.05, BACK_Z - 0.02), dark)
+	box(Vector3(0.78, 0.07, 0.12), Vector3(-2.1, 2.135, BACK_Z - 0.02), dark)
 	# right wall
 	box(Vector3(0.1, 3, 5.8), Vector3(2.4, 1.5, -0.4), plaster)
 	box(Vector3(0.04, 0.9, 5.7), Vector3(2.33, 0.45, -0.4), paint)
 	box(Vector3(0.06, 0.04, 5.7), Vector3(2.32, 0.9, -0.4), dark)
 	# left wall with a doorway at z = -1.4
 	box(Vector3(0.1, 3, 1.4), Vector3(-2.4, 1.5, -2.55), plaster)
-	box(Vector3(0.1, 3, 3.45), Vector3(-2.4, 1.5, 0.775), plaster)
+	# the long left wall has the roshan window at z 1.45 .. 2.35 (y 0.95 .. 2.45)
+	box(Vector3(0.1, 3, 2.4), Vector3(-2.4, 1.5, 0.25), plaster)
+	box(Vector3(0.1, 3, 0.15), Vector3(-2.4, 1.5, 2.425), plaster)
+	box(Vector3(0.1, 0.95, 0.9), Vector3(-2.4, 0.475, 1.9), plaster)
+	box(Vector3(0.1, 0.55, 0.9), Vector3(-2.4, 2.725, 1.9), plaster)
 	box(Vector3(0.1, 0.9, 0.9), Vector3(-2.4, 2.55, -1.4), plaster)
 	box(Vector3(0.04, 0.9, 1.4), Vector3(-2.33, 0.45, -2.55), paint)
 	box(Vector3(0.04, 0.9, 3.45), Vector3(-2.33, 0.45, 0.775), paint)
@@ -287,6 +300,303 @@ func _bar() -> void:
 	box(Vector3(0.03, 0.7, 0.52), Vector3(2.3, 1.75, -2.6), board)
 	_sign("القائمة\n————\nقهوة   ٢\nشاي   ١\nعصير  ٣", Vector3(2.275, 1.75, -2.6), -PI / 2, 40, Color(0.92, 0.92, 0.86))
 
+# ------------------------------------------------------------------ kitchen, roshan, signs
+
+const KX := -2.45        # the kitchen is built around this x so it shows through the doorway
+
+func _tile_mat(c: Color, grout: Color, per_metre: float) -> StandardMaterial3D:
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	img.fill(c)
+	for i in 32:
+		for k in [0, 1, 31]:
+			img.set_pixel(i, k, grout)
+			img.set_pixel(k, i, grout)
+		var sh := 0.92 + 0.08 * sin(i * 1.7)
+		img.set_pixel(i, 8, c * sh)
+	var m := _plain(Color.WHITE, 0.28)
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3(per_metre, per_metre, per_metre)
+	return m
+
+func _kitchen() -> void:
+	var tile := _tile_mat(Color(0.78, 0.82, 0.74), Color(0.45, 0.47, 0.42), 6.0)
+	var floor_t := _tile_mat(Color(0.5, 0.2, 0.14), Color(0.22, 0.12, 0.09), 4.0)
+	var plaster := _plain(Color(0.7, 0.62, 0.5), 0.9)
+	var steel := _plain(Color(0.7, 0.72, 0.74), 0.3, 0.7)
+	var dsteel := _plain(Color(0.28, 0.29, 0.3), 0.4, 0.6)
+	var black := _plain(Color(0.04, 0.04, 0.045), 0.5)
+	var dark := _wood(Color(0.05, 0.025, 0.012), Color(0.17, 0.08, 0.035), 0.5)
+	var brass := _plain(Color(0.78, 0.6, 0.25), 0.35, 0.6)
+	var x0 := -3.45
+	var x1 := -1.45
+	var z0 := BACK_Z - 0.1
+	var z1 := -4.65
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	box(Vector3(x1 - x0, 0.1, z0 - z1), Vector3(cx, -0.05, cz), floor_t)
+	box(Vector3(x1 - x0, 0.06, z0 - z1), Vector3(cx, 2.78, cz), plaster)
+	box(Vector3(x1 - x0, 2.8, 0.06), Vector3(cx, 1.4, z1 - 0.03), tile)          # back wall
+	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x0 - 0.03, 1.4, cz), tile)           # left wall
+	box(Vector3(0.06, 2.8, z0 - z1), Vector3(x1 + 0.03, 1.4, cz), plaster)        # right wall
+	box(Vector3(x1 - x0, 0.05, 0.03), Vector3(cx, 1.55, z1 + 0.015), dsteel)      # tile cap rail
+	# range with four burners and a pot, a kettle and a frying pan
+	box(Vector3(0.95, 0.86, 0.58), Vector3(KX, 0.43, z1 + 0.32), steel)
+	box(Vector3(0.99, 0.03, 0.62), Vector3(KX, 0.875, z1 + 0.32), dsteel)
+	for i in 4:
+		var bx := KX + (-0.22 if i % 2 == 0 else 0.22)
+		var bz := z1 + 0.32 + (-0.14 if i < 2 else 0.14)
+		cylinder(0.075, 0.075, 0.012, Vector3(bx, 0.897, bz), black)
+		cylinder(0.035, 0.035, 0.016, Vector3(bx, 0.9, bz), _glow(Color(0.2, 0.45, 1.0), 2.5))
+	for i in 4:
+		cylinder(0.02, 0.02, 0.02, Vector3(KX - 0.33 + i * 0.22, 0.62, z1 + 0.62), black).rotation.x = PI / 2
+	box(Vector3(0.42, 0.5, 0.02), Vector3(KX, 0.4, z1 + 0.62), black)               # oven door
+	box(Vector3(0.3, 0.02, 0.03), Vector3(KX, 0.62, z1 + 0.64), chrome_of(steel))
+	var pot := cylinder(0.14, 0.13, 0.22, Vector3(KX - 0.22, 1.01, z1 + 0.18), dsteel)
+	cylinder(0.145, 0.145, 0.02, Vector3(KX - 0.22, 1.13, z1 + 0.18), steel)
+	sphere(0.02, Vector3(KX - 0.22, 1.16, z1 + 0.18), black)
+	_box_rot(Vector3(0.12, 0.02, 0.025), Vector3(KX - 0.40, 1.0, z1 + 0.18), black)
+	_box_rot(Vector3(0.12, 0.02, 0.025), Vector3(KX - 0.04, 1.0, z1 + 0.18), black)
+	# tea kettle (barrad) with a long spout
+	var kb := cylinder(0.075, 0.1, 0.12, Vector3(KX + 0.22, 0.96, z1 + 0.18), brass)
+	cylinder(0.04, 0.075, 0.07, Vector3(KX + 0.22, 1.055, z1 + 0.18), brass)
+	cylinder(0.012, 0.012, 0.18, Vector3(KX + 0.13, 1.02, z1 + 0.18), brass).rotation.z = 0.7
+	sphere(0.016, Vector3(KX + 0.22, 1.11, z1 + 0.18), black)
+	var pan := cylinder(0.11, 0.095, 0.035, Vector3(KX + 0.22, 0.925, z1 + 0.46), black)
+	_box_rot(Vector3(0.22, 0.012, 0.03), Vector3(KX + 0.44, 0.93, z1 + 0.46), black)
+	_steam(Vector3(KX - 0.22, 1.2, z1 + 0.18), 0.5, 8)
+	_steam(Vector3(KX + 0.15, 1.17, z1 + 0.15), 0.35, 5)
+	# hood and flue
+	box(Vector3(1.0, 0.28, 0.5), Vector3(KX, 1.95, z1 + 0.27), steel)
+	box(Vector3(0.28, 0.7, 0.28), Vector3(KX, 2.45, z1 + 0.17), steel)
+	box(Vector3(0.9, 0.03, 0.02), Vector3(KX, 1.83, z1 + 0.52), dsteel)
+	# rail with hanging pans and ladles
+	cylinder(0.01, 0.01, 1.3, Vector3(KX - 0.9, 1.58, z1 + 0.05), dsteel).rotation.z = PI / 2
+	for i in 5:
+		var hx := KX - 1.35 + i * 0.22
+		var kind := i % 3
+		if kind == 0:
+			cylinder(0.1, 0.1, 0.025, Vector3(hx, 1.38, z1 + 0.07), black).rotation.x = PI / 2
+			box(Vector3(0.025, 0.15, 0.02), Vector3(hx, 1.53, z1 + 0.06), black)
+		elif kind == 1:
+			sphere(0.055, Vector3(hx, 1.43, z1 + 0.08), steel).scale = Vector3(1, 1, 0.55)
+			cylinder(0.008, 0.008, 0.2, Vector3(hx, 1.52, z1 + 0.07), steel)
+		else:
+			cylinder(0.075, 0.07, 0.1, Vector3(hx, 1.42, z1 + 0.08), brass)
+			box(Vector3(0.02, 0.12, 0.012), Vector3(hx, 1.52, z1 + 0.07), brass)
+	# worktable on the left with chopped veg and a tea tray
+	box(Vector3(0.6, 0.04, 0.5), Vector3(x0 + 0.4, 0.86, -3.95), dsteel)
+	for sx in [-0.26, 0.26]:
+		for sz in [-0.2, 0.2]:
+			box(Vector3(0.03, 0.84, 0.03), Vector3(x0 + 0.4 + sx, 0.42, -3.95 + sz), dsteel)
+	box(Vector3(0.3, 0.015, 0.22), Vector3(x0 + 0.4, 0.89, -3.95), _plain(Color(0.6, 0.45, 0.25), 0.7))
+	for i in 3:
+		sphere(0.035, Vector3(x0 + 0.33 + i * 0.07, 0.93, -3.95), _plain([Color(0.75, 0.1, 0.08), Color(0.15, 0.4, 0.1), Color(0.9, 0.7, 0.1)][i], 0.6))
+	var tg := _glass(Color(0.55, 0.2, 0.03, 0.85))
+	for i in 4:
+		cylinder(0.026, 0.02, 0.065, Vector3(x0 + 0.25 + (i % 2) * 0.12, 0.915, -4.12 + (i / 2) * 0.1), tg)
+	# shelf with glasses and cups on the left wall
+	for y in [1.2, 1.7]:
+		box(Vector3(0.22, 0.035, 1.0), Vector3(x0 + 0.12, y, -4.1), dark)
+	var cupm := _plain(Color(0.88, 0.86, 0.8), 0.3)
+	for i in 7:
+		cylinder(0.035, 0.026, 0.05, Vector3(x0 + 0.12, 1.245, -3.7 - i * 0.14), cupm)
+		cylinder(0.026, 0.02, 0.065, Vector3(x0 + 0.12, 1.752, -3.7 - i * 0.14), tg)
+	# sink and drying rack on the right, stack of plates
+	box(Vector3(0.55, 0.85, 0.7), Vector3(x1 - 0.3, 0.425, -4.15), steel)
+	box(Vector3(0.45, 0.02, 0.55), Vector3(x1 - 0.3, 0.86, -4.15), _plain(Color(0.12, 0.13, 0.14), 0.3, 0.7))
+	cylinder(0.012, 0.012, 0.28, Vector3(x1 - 0.12, 1.0, -4.15), steel)
+	cylinder(0.01, 0.01, 0.14, Vector3(x1 - 0.2, 1.14, -4.15), steel).rotation.z = PI / 2
+	for i in 6:
+		cylinder(0.09, 0.09, 0.012, Vector3(x1 - 0.3, 0.9 + i * 0.014, -3.88), cupm)
+	# hanging bulb and a warm light so the room glows through the doorway
+	cylinder(0.003, 0.003, 0.5, Vector3(KX - 0.1, 2.5, -3.95), black)
+	sphere(0.045, Vector3(KX - 0.1, 2.22, -3.95), _glow(Color(1.0, 0.82, 0.5), 3.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var kl := OmniLight3D.new()
+	kl.position = Vector3(KX - 0.1, 2.15, -3.95)
+	kl.omni_range = 3.4
+	kl.light_energy = 1.3
+	kl.light_color = Color(1.0, 0.8, 0.55)
+	kl.light_specular = 0.15
+	add_child(kl)
+	var fl := OmniLight3D.new()
+	fl.position = Vector3(KX, 0.95, z1 + 0.45)
+	fl.omni_range = 1.1
+	fl.light_energy = 0.7
+	fl.light_color = Color(0.35, 0.55, 1.0)
+	fl.light_specular = 0.0
+	add_child(fl)
+	# louvred half-doors (café style swing doors), slightly ajar
+	for side in [-1, 1]:
+		var pv := Node3D.new()
+		pv.position = Vector3(-2.1 + side * 0.34, 0, BACK_Z + 0.02)
+		pv.rotation.y = side * -0.35
+		add_child(pv)
+		_mesh(_bm(Vector3(0.02, 0.05, 0.34)).call(), dark, Vector3(0, 0, 0), pv).visible = false
+		for i in 9:
+			var sl := _mesh(_bm(Vector3(0.34, 0.016, 0.05)).call(), dark, Vector3(-side * 0.17, 0.56 + i * 0.1, 0.0), pv)
+			sl.rotation.x = -0.6
+		for ex in [0.0, -side * 0.34]:
+			_mesh(_bm(Vector3(0.03, 0.95, 0.03)).call(), dark, Vector3(ex, 1.02, 0.0), pv)
+		_mesh(_bm(Vector3(0.34, 0.04, 0.03)).call(), dark, Vector3(-side * 0.17, 0.55, 0.0), pv)
+		_mesh(_bm(Vector3(0.34, 0.04, 0.03)).call(), dark, Vector3(-side * 0.17, 1.5, 0.0), pv)
+	# the cook: stands at the range with his back to the room, in a white apron
+	var cook := Person.new()
+	cook.standing = true
+	cook.position = Vector3(KX + 0.05, 0, -3.98)
+	cook.rotation.y = PI
+	cook.cloth_tint = Color(0.9, 0.88, 0.82)
+	cook.fabrics = ["f003", "f003", "f003"]
+	cook.colours = [Color(0.9, 0.9, 0.86), Color(0.2, 0.2, 0.22), Color(0.05, 0.04, 0.03)]
+	cook.setup(P14, Color(0.92, 0.92, 0.9))
+	add_child(cook)
+
+func chrome_of(m: Material) -> Material:
+	return m
+
+func _bm(size: Vector3) -> Callable:
+	return func() -> Mesh:
+		var b := BoxMesh.new()
+		b.size = size
+		return b
+
+func _box_rot(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	return box(size, pos, mat)
+
+## The roshan: a carved wooden lattice screen over a window, with a sill, a lantern and a plant.
+func _roshan() -> void:
+	var dark := _wood(Color(0.07, 0.035, 0.015), Color(0.22, 0.11, 0.045), 0.45)
+	var brass := _plain(Color(0.78, 0.6, 0.25), 0.35, 0.6)
+	var zc := 1.9
+	var wx := -2.39   # lattice plane (just inside the wall)
+	var night := _plain(Color(0.04, 0.07, 0.16), 0.9)
+	night.emission_enabled = true
+	night.emission = Color(0.07, 0.1, 0.2)
+	night.emission_energy_multiplier = 1.2
+	box(Vector3(0.04, 1.5, 0.9), Vector3(-2.52, 1.7, zc), night)
+	var ml := OmniLight3D.new()
+	ml.position = Vector3(-2.2, 1.75, zc)
+	ml.omni_range = 1.6
+	ml.light_energy = 0.35
+	ml.light_color = Color(0.5, 0.65, 1.0)
+	ml.light_specular = 0.0
+	add_child(ml)
+	# frame
+	box(Vector3(0.12, 1.5, 0.07), Vector3(wx, 1.7, zc - 0.43), dark)
+	box(Vector3(0.12, 1.5, 0.07), Vector3(wx, 1.7, zc + 0.43), dark)
+	box(Vector3(0.12, 0.08, 0.92), Vector3(wx, 2.43, zc), dark)
+	box(Vector3(0.12, 0.08, 0.92), Vector3(wx, 0.99, zc), dark)
+	# carved crown: a row of small arches and a cornice
+	box(Vector3(0.16, 0.05, 1.0), Vector3(wx + 0.02, 2.5, zc), dark)
+	for i in 9:
+		var az := zc - 0.36 + i * 0.09
+		cylinder(0.045, 0.045, 0.1, Vector3(wx + 0.02, 2.34, az), dark).rotation.z = PI / 2
+		box(Vector3(0.1, 0.04, 0.09), Vector3(wx + 0.02, 2.37, az), dark)
+	# turned spindles with beads and horizontal slats
+	var n := 14
+	for i in n:
+		var z := zc - 0.37 + i * (0.74 / (n - 1))
+		cylinder(0.009, 0.009, 1.32, Vector3(wx, 1.7, z), dark)
+		for k in 5:
+			sphere(0.016, Vector3(wx, 1.17 + k * 0.28, z), dark).scale = Vector3(1, 1.2, 1)
+	for k in 6:
+		box(Vector3(0.025, 0.014, 0.8), Vector3(wx - 0.005, 1.1 + k * 0.25, zc), dark)
+	# diamond lattice in the upper half
+	for i in 8:
+		var z := zc - 0.33 + i * 0.095
+		for k in 2:
+			var d := box(Vector3(0.012, 0.012, 0.13), Vector3(wx - 0.015, 2.12 + (0.04 if k else -0.04), z), dark)
+			d.rotation.x = 0.8 if k == 0 else -0.8
+	# sill with a hurricane lantern and a small plant
+	box(Vector3(0.24, 0.04, 1.0), Vector3(-2.28, 0.965, zc), dark)
+	box(Vector3(0.06, 0.09, 1.0), Vector3(-2.2, 0.91, zc), dark)
+	var lg := _glow(Color(1.0, 0.72, 0.35), 2.2)
+	lg.albedo_color = Color(1.0, 0.8, 0.5, 0.8)
+	cylinder(0.035, 0.04, 0.12, Vector3(-2.27, 1.045, zc - 0.28), lg)
+	cylinder(0.045, 0.045, 0.015, Vector3(-2.27, 1.11, zc - 0.28), brass)
+	cylinder(0.02, 0.045, 0.03, Vector3(-2.27, 1.13, zc - 0.28), brass)
+	cylinder(0.05, 0.05, 0.012, Vector3(-2.27, 0.99, zc - 0.28), brass)
+	var ll := OmniLight3D.new()
+	ll.position = Vector3(-2.2, 1.1, zc - 0.28)
+	ll.omni_range = 1.0
+	ll.light_energy = 0.4
+	ll.light_color = Color(1.0, 0.7, 0.35)
+	ll.light_specular = 0.0
+	add_child(ll)
+	cylinder(0.06, 0.045, 0.09, Vector3(-2.27, 1.01, zc + 0.26), _plain(Color(0.5, 0.22, 0.1), 0.9))
+	var leaf := _plain(Color(0.08, 0.28, 0.1), 0.9)
+	for i in 5:
+		var a := TAU * i / 5.0
+		sphere(0.045, Vector3(-2.27 + cos(a) * 0.035, 1.1 + (i % 2) * 0.05, zc + 0.26 + sin(a) * 0.035), leaf)
+
+# ---- enamel / painted metal signs
+
+func _plate(text: String, pos: Vector3, yaw: float, size: Vector2, bg: Color, fg: Color, fsize: int, border: Color, tilt := 0.0, glow := false) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	root.basis = Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), tilt)
+	add_child(root)
+	_mesh(_bm(Vector3(size.x, size.y, 0.012)).call(), _plain(border, 0.3, 0.4), Vector3(0, 0, 0.006), root)
+	var face := _plain(bg, 0.28, 0.1)
+	if glow:
+		face = _glow(bg, 1.4)
+	_mesh(_bm(Vector3(size.x - 0.03, size.y - 0.03, 0.008)).call(), face, Vector3(0, 0, 0.011), root)
+	var rv := _plain(Color(0.72, 0.62, 0.4), 0.3, 0.7)
+	for cx in [-1, 1]:
+		for cy in [-1, 1]:
+			var r := SphereMesh.new()
+			r.radius = 0.007
+			r.height = 0.014
+			r.radial_segments = 8
+			r.rings = 4
+			_mesh(r, rv, Vector3(cx * (size.x * 0.5 - 0.016), cy * (size.y * 0.5 - 0.016), 0.016), root)
+	# a little rust and wear along the bottom edge
+	var rust := _plain(Color(0.35, 0.16, 0.07), 0.9)
+	for i in 4:
+		var rw := 0.012 + 0.01 * ((i * 7) % 3)
+		_mesh(_bm(Vector3(rw, rw * 1.6, 0.002)).call(), rust, Vector3(-size.x * 0.4 + i * size.x * 0.27, -size.y * 0.5 + 0.02 + 0.006 * (i % 2), 0.0155), root)
+	var l := Label3D.new()
+	l.text = text
+	l.font = FONT
+	l.font_size = fsize
+	l.pixel_size = 0.002
+	l.modulate = fg
+	l.outline_size = 0
+	l.position = Vector3(0, 0, 0.0165)
+	l.double_sided = false
+	l.shaded = not glow
+	root.add_child(l)
+	return root
+
+func _signs() -> void:
+	var chain := _plain(Color(0.2, 0.2, 0.2), 0.5, 0.7)
+	# above the kitchen door
+	_plate("المطبخ", Vector3(-2.1, 2.42, BACK_Z + 0.012), 0.0, Vector2(0.64, 0.2), Color(0.05, 0.28, 0.2), Color(0.96, 0.92, 0.78), 66, Color(0.85, 0.82, 0.7))
+	_plate("للعاملين فقط", Vector3(-2.1, 2.2, BACK_Z + 0.012), 0.0, Vector2(0.44, 0.1), Color(0.7, 0.08, 0.06), Color(1, 1, 1), 34, Color(0.9, 0.9, 0.9))
+	# no smoking, right wall
+	_plate("ممنوع\nالتدخين", Vector3(2.335, 1.7, 1.75), -PI / 2, Vector2(0.5, 0.32), Color(0.95, 0.94, 0.9), Color(0.75, 0.06, 0.05), 52, Color(0.75, 0.06, 0.05), -0.02)
+	# enamel advert
+	_plate("قهوة وشاي\nعلى الفحم", Vector3(2.335, 1.55, -0.62), -PI / 2, Vector2(0.5, 0.34), Color(0.74, 0.12, 0.08), Color(0.98, 0.93, 0.8), 46, Color(0.96, 0.9, 0.72), 0.015)
+	# hanging pay sign over the counter
+	_plate("الدفع عند الخروج", Vector3(1.4, 2.2, -1.74), 0.0, Vector2(0.62, 0.14), Color(0.93, 0.9, 0.8), Color(0.1, 0.1, 0.1), 46, Color(0.12, 0.28, 0.2))
+	for dx in [-0.25, 0.25]:
+		_rod(Vector3(1.4 + dx, 2.27, -1.735), Vector3(1.4 + dx, 2.95, -1.735), 0.004, chain)
+	# neon "open" over the door
+	var neon := _plate("مفتوح", Vector3(-2.33, 2.52, -1.4), PI / 2, Vector2(0.5, 0.2), Color(0.12, 0.02, 0.02), Color(1.0, 0.25, 0.2), 60, Color(0.2, 0.2, 0.2))
+	for lbl in neon.get_children():
+		if lbl is Label3D:
+			lbl.shaded = false
+			lbl.outline_size = 8
+			lbl.outline_modulate = Color(0.6, 0.0, 0.0, 0.6)
+	var nl := OmniLight3D.new()
+	nl.position = Vector3(-2.15, 2.5, -1.4)
+	nl.omni_range = 1.0
+	nl.light_energy = 0.3
+	nl.light_color = Color(1.0, 0.2, 0.15)
+	nl.light_specular = 0.0
+	add_child(nl)
+
 # ------------------------------------------------------------------ decor
 
 func _decor() -> void:
@@ -362,11 +672,11 @@ func _decor() -> void:
 			bulbs.append(m)
 			sphere(0.03, p + Vector3(0, -0.03, 0), m).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# plant in the corner
-	cylinder(0.14, 0.1, 0.26, Vector3(-2.05, 0.13, -3.0), _plain(Color(0.45, 0.2, 0.1), 0.9))
+	cylinder(0.14, 0.1, 0.26, Vector3(-0.3, 0.13, -3.0), _plain(Color(0.45, 0.2, 0.1), 0.9))
 	var leaf := _plain(Color(0.08, 0.25, 0.08), 0.9)
 	for i in 7:
 		var a := TAU * i / 7.0
-		sphere(0.13, Vector3(-2.05 + cos(a) * 0.11, 0.5 + (i % 3) * 0.13, -3.0 + sin(a) * 0.11), leaf)
+		sphere(0.13, Vector3(-0.3 + cos(a) * 0.11, 0.5 + (i % 3) * 0.13, -3.0 + sin(a) * 0.11), leaf)
 	# dust drifting in the lamp light
 	var dust := CPUParticles3D.new()
 	var dm := SphereMesh.new()
@@ -1172,10 +1482,10 @@ func _props() -> void:
 	var white := _plain(Color(0.9, 0.9, 0.86), 0.5)
 	# skirting boards and crown moulding
 	var trim := _wood(Color(0.04, 0.02, 0.01), Color(0.12, 0.06, 0.03), 0.5)
-	_sb(Vector3(4.7, 0.11, 0.025), Vector3(0, 0.055, BACK_Z + 0.013), trim)
+	_sb(Vector3(4.1, 0.11, 0.025), Vector3(0.3, 0.055, BACK_Z + 0.013), trim)
 	_sb(Vector3(0.025, 0.11, 5.6), Vector3(2.34, 0.055, -0.4), trim)
 	_sb(Vector3(0.025, 0.11, 1.3), Vector3(-2.34, 0.055, -2.6), trim)
-	_sb(Vector3(0.025, 0.11, 3.3), Vector3(-2.34, 0.055, 0.75), trim)
+	_sb(Vector3(0.025, 0.11, 2.4), Vector3(-2.34, 0.055, 0.25), trim)
 	_sb(Vector3(4.7, 0.08, 0.06), Vector3(0, 2.96, BACK_Z + 0.03), trim)
 	_sb(Vector3(0.06, 0.08, 5.6), Vector3(2.32, 2.96, -0.4), trim)
 	_sb(Vector3(0.06, 0.08, 5.6), Vector3(-2.32, 2.96, -0.4), trim)

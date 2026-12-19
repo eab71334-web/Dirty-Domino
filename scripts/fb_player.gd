@@ -12,6 +12,7 @@ static var _lib: AnimationLibrary
 
 var model: Node3D
 var ap: AnimationPlayer
+var chest_mod: SkeletonModifier3D
 var cur := ""
 var _lock := 0.0
 
@@ -40,7 +41,45 @@ static func library() -> AnimationLibrary:
 						a.track_set_key_value(i, k, Vector3(mean.x, v.y, mean.z))
 			_lib.add_animation(n, a)
 	src.free()
+	_add_hand_chest(_lib)
 	return _lib
+
+## anthem pose: standing, right hand over the heart. The arm rotations are absolute (relative to the bone rest pose, solved in tests/chest_solve3.gd)
+## and applied by a SkeletonModifier3D after the animation, because "standing_still" moves the arms and a delta on the keys is not stable.
+static func _add_hand_chest(l: AnimationLibrary) -> void:
+	if not l.has_animation("standing_still"):
+		return
+	var a := l.get_animation("standing_still").duplicate() as Animation
+	a.loop_mode = Animation.LOOP_LINEAR
+	l.add_animation("fb_hand_chest", a)
+
+class ChestMod extends SkeletonModifier3D:
+	## name -> delta (relative to rest). Bones in `straight` go to plain rest rotation (upright, level head).
+	var deltas := {
+		"upperarm01.R": Quaternion(Vector3.RIGHT, deg_to_rad(-20.0)),
+		"lowerarm01.R": Quaternion(Vector3.BACK, deg_to_rad(135.0)),
+		"upperarm01.L": Quaternion(Vector3.BACK, deg_to_rad(-30.0)),
+	}
+	var straight := ["spine05", "spine03", "spine01", "neck01", "head",
+		"upperleg01.L", "upperleg01.R", "lowerleg01.L", "lowerleg01.R"]
+	var ids := {}
+	func _process_modification() -> void:
+		var sk := get_skeleton()
+		if sk == null:
+			return
+		if ids.is_empty():
+			for n in straight:
+				ids[n] = sk.find_bone(n)
+			for n in deltas:
+				ids[n] = sk.find_bone(n)
+		for n in straight:
+			var i: int = ids[n]
+			if i >= 0 and not deltas.has(n):
+				sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion())
+		for n in deltas:
+			var i: int = ids[n]
+			if i >= 0:
+				sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * (deltas[n] as Quaternion))
 
 func setup(model_idx: int, shirt: Color, shorts: Color, scale_to := 1.0, socks := Color(0, 0, 0, 0)) -> void:
 	if socks.a == 0.0:
@@ -60,24 +99,30 @@ func setup(model_idx: int, shirt: Color, shorts: Color, scale_to := 1.0, socks :
 			if src == null:
 				continue
 			var m := src.duplicate() as BaseMaterial3D
+			var ov: Material = m
 			if i == 0:
 				if m.albedo_texture == null:
 					m.albedo_color = BASE_SKIN[model_idx % BASE_SKIN.size()]
 				else:
 					m.albedo_color = SKIN[model_idx % SKIN.size()]
 			elif i == 1:
-				m = _cloth(shirt)
+				ov = _cut_cloth(shirt, 0.9, 9.0)
 			elif i == 2:
-				m = _cloth(shorts)
+				ov = _cut_cloth(shorts, 0.5, 9.0)
 			elif i == mi.mesh.get_surface_count() - 1 and mi.get_meta("socks", false):
-				m = _cloth(socks)
+				ov = _cut_cloth(socks, -9.0, 0.5)
 			elif i == 3:
-				m = _cloth(Color(0.04, 0.04, 0.05))
+				ov = _cloth(Color(0.04, 0.04, 0.05))
 			elif i == 7:
 				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 				m.albedo_color.a = 0.0
 			if i < 4 or i == 7 or (mi.get_meta("socks", false) and i == mi.mesh.get_surface_count() - 1):
-				mi.set_surface_override_material(i, m)
+				mi.set_surface_override_material(i, ov)
+	var skl := model.find_children("*", "Skeleton3D", true, false)
+	if not skl.is_empty():
+		chest_mod = ChestMod.new()
+		(skl[0] as Skeleton3D).add_child(chest_mod)
+		chest_mod.active = false
 	var lib := library()
 	if lib == null:
 		return
@@ -86,6 +131,32 @@ func setup(model_idx: int, shirt: Color, shorts: Color, scale_to := 1.0, socks :
 	ap.root_node = ap.get_path_to(model)
 	ap.add_animation_library("", lib)
 	play("standing_still")
+
+const CUT_SHADER := """
+shader_type spatial;
+uniform vec4 base : source_color;
+uniform float lo = -9.0;
+uniform float hi = 9.0;
+varying float ry;
+void vertex() { ry = COLOR.r * 2.0; }
+void fragment() {
+	if (ry < lo || ry > hi) { discard; }
+	ALBEDO = base.rgb;
+	ROUGHNESS = 0.75;
+}
+"""
+static var _cut_sh: Shader
+
+func _cut_cloth(c: Color, lo: float, hi: float) -> ShaderMaterial:
+	if _cut_sh == null:
+		_cut_sh = Shader.new()
+		_cut_sh.code = CUT_SHADER
+	var sm := ShaderMaterial.new()
+	sm.shader = _cut_sh
+	sm.set_shader_parameter("base", c)
+	sm.set_shader_parameter("lo", lo)
+	sm.set_shader_parameter("hi", hi)
+	return sm
 
 func _cloth(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -104,13 +175,15 @@ func play(clip: String, speed := 1.0, blend := 0.18, force := false) -> void:
 		ap.speed_scale = speed
 		return
 	cur = clip
+	if chest_mod != null:
+		chest_mod.active = clip == "fb_hand_chest"
 	ap.play(clip, blend, speed)
 	var a := ap.get_animation(clip)
 	a.loop_mode = Animation.LOOP_NONE if clip.begins_with("fb_") and not _loops(clip) else Animation.LOOP_LINEAR
 	_lock = 0.0 if a.loop_mode == Animation.LOOP_LINEAR else a.length / maxf(speed, 0.1)
 
 func _loops(clip: String) -> bool:
-	return clip in ["fb_gk_ready", "fb_cheer", "fb_fist_pump", "fb_arms_wide", "fb_disappointed", "fb_hands_on_hips",
+	return clip in ["fb_hand_chest", "fb_gk_ready", "fb_cheer", "fb_fist_pump", "fb_arms_wide", "fb_disappointed", "fb_hands_on_hips",
 		"fb_clap", "fb_shout_instruct", "fb_stretch_side", "fb_high_knees", "fb_lunge_stretch", "fb_side_shuffle", "fb_jog_idle"]
 
 func busy() -> bool:
@@ -137,18 +210,25 @@ func _kit_cut(mi: MeshInstance3D) -> void:
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 			var keep := PackedInt32Array()
 			var low := PackedInt32Array()
+			var cut := 0.9 if i == 1 else 0.5
+			# keep every triangle that touches the kept side; the shader then cuts at the exact rest height (a straight hem)
 			for t in range(0, idx.size(), 3):
-				var cy := (v[idx[t]].y + v[idx[t + 1]].y + v[idx[t + 2]].y) / 3.0
-				if i == 1:
-					if cy > 0.9:
-						keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
-				elif cy < 0.5:
-					low.append_array([idx[t], idx[t + 1], idx[t + 2]])
-				else:
+				var y0 := v[idx[t]].y
+				var y1 := v[idx[t + 1]].y
+				var y2 := v[idx[t + 2]].y
+				if maxf(y0, maxf(y1, y2)) >= cut:
 					keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
+				if i == 2 and minf(y0, minf(y1, y2)) < cut:
+					low.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			var cols := PackedColorArray()
+			cols.resize(v.size())
+			for k in v.size():
+				cols[k] = Color(clampf(v[k].y / 2.0, 0.0, 1.0), 0, 0, 1)
+			arr[Mesh.ARRAY_COLOR] = cols
 			arr[Mesh.ARRAY_INDEX] = keep
 			if i == 2:
 				var arr2 := old.surface_get_arrays(i)
+				arr2[Mesh.ARRAY_COLOR] = cols
 				arr2[Mesh.ARRAY_INDEX] = low
 				extra.append([arr2, bs, mat])
 		nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, bs)
@@ -166,6 +246,8 @@ func freeze(clip: String, pos: float) -> void:
 	if cur != clip:
 		cur = clip
 		ap.play(clip, 0.0)
+	if chest_mod != null:
+		chest_mod.active = clip == "fb_hand_chest"
 	ap.pause()
 	ap.seek(pos, true)
 
@@ -182,8 +264,10 @@ uniform vec4 panel : source_color;
 uniform vec4 pat_col : source_color;
 uniform float pat_amt = 0.0;
 varying vec3 lp;
-void vertex() { lp = VERTEX; }
+varying float ry;
+void vertex() { lp = VERTEX; ry = COLOR.r * 2.0; }
 void fragment() {
+	if (ry < 0.9) { discard; }
 	vec3 c = base.rgb;
 	if (abs(lp.x) > 0.205 && lp.y < 1.42) c = panel.rgb;
 	if (lp.y > 1.455) c = trim.rgb;

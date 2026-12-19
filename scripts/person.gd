@@ -33,6 +33,19 @@ var roll := {"R": 1.4, "L": -1.4}                # turns the palm sideways so th
 var _action_l := 0
 var _spine_rest := Quaternion.IDENTITY
 var _seed := randf() * 20.0
+var tile_radius := 0.028    # how big a ball the fingers wrap when carrying a tile
+var _lean := 0.0             # 0..1: how far the body leans into a move (reach, place a tile)
+var _lean_to := 0.0
+var _lean_yaw := 0.0
+var _fid_on := false
+var _drift_w := {"L": 0.0, "R": 0.0}
+var _react := ""
+var _react_t := 0.0
+var _react_len := 1.0
+var _pinch_w := {"L": 0.0, "R": 0.0}   # pinch grip from the engine clip dom_pinch_R/L, blended in while a tile is carried
+var _pinch_to := {"L": 0.0, "R": 0.0}
+var _pinch_off := {"L": Vector3.ZERO, "R": Vector3.ZERO}
+var _sp_id := -2
 var _spine_on := false
 var head_base := Quaternion.IDENTITY
 # --- face: blink, expressions, talking, where the eyes (head) are pointing ---
@@ -57,6 +70,7 @@ const MOODS := {
 	"sad": {"Sad": 0.85},
 	"nervous": {"BrowUp": 0.55, "Sad": 0.35, "Smile": 0.1},
 	"surprised": {"BrowUp": 1.0, "MouthOpen": 0.35},
+	"laugh": {"Smile": 0.95, "BrowUp": 0.25, "MouthOpen": 0.4},
 }
 var mood := "neutral"
 var clock := 0.0
@@ -132,7 +146,7 @@ func _ready() -> void:
 		var side := 1.0 if _pos("upperarm01" + s).x > 0 else -1.0
 		for part in ["upperarm01", "lowerarm01", "wrist"]:
 			_base[part + s] = skel.get_bone_pose_rotation(_bone(part + s))
-		_rest[s] = Vector3(side * 0.17, 0.775, 0.31)
+		_rest[s] = Vector3(side * 0.19, 0.775, 0.34) if s == "R" else Vector3(side * 0.145, 0.775, 0.265)
 		_pole[s] = Vector3(side * 0.8, -0.5, -0.3)
 		_solve(_rest[s], s)
 	_sit = _grab()
@@ -253,22 +267,93 @@ func _process(delta: float) -> void:
 		_tray_step(delta, 0.0, 0.0)
 	if standing and not busy:
 		_idle_bar()
+	_lean = lerpf(_lean, _lean_to, 1.0 - exp(-delta * 5.0))
+	_react_t += delta
+	# seated body language comes from clips authored in the Sabak engine (DomClips); gaze and drinking stay as targets
+	var d := {}
+	if not standing:
+		DomClips.sample("dom_idle", fposmod(clock + _seed * 0.7, DomClips.length("dom_idle")), d)
+		var hs := hand_side()
+		DomClips.sample("dom_lean", 1.0, d, _lean)
+		DomClips.sample("dom_drop_" + hs, 1.0, d, _lean)
+		DomClips.sample("dom_turn_pos" if _lean_yaw > 0.0 else "dom_turn_neg", 1.0, d, clampf(absf(_lean_yaw) / 0.2, 0.0, 1.0) * _lean)
+		if _react != "" and _react_t < _react_len:
+			var rc := "dom_" + _react
+			DomClips.sample(rc, _react_t / _react_len * DomClips.length(rc), d)
 	if head >= 0:
-		var turn := Quaternion(Vector3.UP, sin(clock * 0.45) * 0.12 + sin(clock * 1.3) * 0.03 + _gaze_yaw * 0.7)
+		var wander := 0.0 if not standing else sin(clock * 0.45) * 0.12 + sin(clock * 1.3) * 0.03
+		var turn := Quaternion(Vector3.UP, wander + _gaze_yaw * 0.7)
 		var tip := Quaternion(Vector3.RIGHT, -0.34 * _drink - _gaze_pitch * 0.8)
-		skel.set_bone_pose_rotation(head, tip * turn * head_base)
-	if _drink > 0.001 or _spine_on:
-		var sp := _bone("spine03")
-		if sp >= 0 and not standing:
-			skel.set_bone_pose_rotation(sp, Quaternion(Vector3.RIGHT, -0.07 * _drink) * _spine_rest)
+		skel.set_bone_pose_rotation(head, tip * turn * head_base * (d.get("head", Quaternion.IDENTITY) as Quaternion))
+	if not standing:
+		if _sp_id == -2:
+			_sp_id = _bone("spine03")
+		if _sp_id >= 0:
+			var sq: Quaternion = d.get("spine03", Quaternion.IDENTITY)
+			skel.set_bone_pose_rotation(_sp_id, Quaternion(Vector3.RIGHT, -0.07 * _drink) * _spine_rest * sq)
+		for bn in d:
+			if bn == "head" or bn == "spine03":
+				continue
+			var bi := skel.find_bone(bn)
+			if bi >= 0:
+				skel.set_bone_pose_rotation(bi, skel.get_bone_rest(bi).basis.get_rotation_quaternion() * (d[bn] as Quaternion))
 		_spine_on = _drink > 0.001
-	if not standing and _drink < 0.001 and not _spine_on:
-		var sp2 := _bone("spine03")
-		if sp2 >= 0:
-			var breath := sin(clock * 1.7 + _seed) * 0.012 + sin(clock * 0.23 + _seed * 2.0) * 0.02
-			skel.set_bone_pose_rotation(sp2, Quaternion(Vector3.RIGHT, breath) * _spine_rest)
+		_idle_hands(delta)
+	for ps in ["L", "R"]:
+		_pinch_w[ps] = move_toward(_pinch_w[ps], _pinch_to[ps], delta * 5.0)
 	_update_grip(delta)
+	_relax_fingers()
 	_update_face(delta)
+	return
+
+## Is this hand free to wander a little around its resting spot?
+func _hand_free(s: String) -> bool:
+	if _gon[s] or _grip_to[s] > 0.0 or busy:
+		return false
+	if s == off_side() and _fid_on:
+		return false
+	var tw: Tween = _tween if s == hand_side() else _tween_l
+	if tw != null and tw.is_valid() and tw.is_running():
+		return false
+	var h: Vector3 = _hand.get(s, Vector3.INF)
+	return h.is_finite() and h.distance_to(_rest[s]) < 0.03
+
+## A resting hand is never perfectly still: it creeps and shifts, each hand on its own rhythm.
+func _idle_hands(delta: float) -> void:
+	if _rest.is_empty():
+		return
+	for s in ["L", "R"]:
+		if not _hand_free(s):
+			_drift_w[s] = 0.0
+			continue
+		_drift_w[s] = minf(1.0, _drift_w[s] + delta * 1.2)
+		var t := clock + _seed + (0.0 if s == "L" else 4.1)
+		var d := Vector3(sin(t * 0.53) * 0.009 + sin(t * 1.3) * 0.003, sin(t * 0.77) * 0.002, sin(t * 0.41 + 1.0) * 0.011 + sin(t * 0.9) * 0.003)
+		_solve(_rest[s] + d * _drift_w[s], s)
+
+## Fingers are never straight or splayed: a loose, uneven curl (little finger most), breathing slightly.
+const RELAX := [0.14, 0.22, 0.3, 0.38, 0.46]
+
+func _relax_fingers() -> void:
+	if standing or _rest.is_empty():
+		return
+	for s in ["L", "R"]:
+		var fg := _fg_setup(s)
+		if fg.is_empty():
+			continue
+		for f in 5:
+			var rl: float = RELAX[f] * (1.0 + 0.18 * sin(clock * 0.6 + f * 1.3 + _seed + (0.0 if s == "L" else 2.0)))
+			var c: float = maxf(_curl_now[s][f], rl)
+			for j in 3:
+				var id: int = fg.ids[f][j]
+				skel.set_bone_pose_rotation(id, (fg.base[id] as Quaternion) * Quaternion(fg.axis[f][j], CURL_MAX[f][j] * c))
+		if _pinch_w[s] > 0.001:
+			var pd := {}
+			DomClips.sample("dom_pinch_" + s, 1.0, pd, _pinch_w[s])
+			for bn in pd:
+				var pid := skel.find_bone(bn)
+				if pid >= 0 and (fg.base as Dictionary).has(pid):
+					skel.set_bone_pose_rotation(pid, (fg.base[pid] as Quaternion) * (pd[bn] as Quaternion))
 
 func _find_faces() -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -285,6 +370,22 @@ func _find_faces() -> void:
 func express(m: String, seconds := 2.5) -> void:
 	mood = m
 	_mood_left = seconds
+
+## A body reaction to what just happened at the table: "laugh", "groan" (shake the head) or "nod".
+func react(kind: String, seconds := 1.6) -> void:
+	if first_person or standing:
+		return
+	_react = kind
+	_react_t = 0.0
+	_react_len = seconds
+	match kind:
+		"laugh":
+			express("laugh", seconds + 0.6)
+			talk(seconds * 0.7)
+		"groan":
+			express("sad", seconds + 0.8)
+		"nod":
+			express("smile", seconds + 0.4)
 
 ## Move the mouth as if talking for this many seconds.
 func talk(seconds: float) -> void:
@@ -400,7 +501,7 @@ func _reach(s: String, target: Vector3, pole: Vector3) -> void:
 	var l1 := a.distance_to(_pos("lowerarm01" + s))
 	var l2 := _pos("lowerarm01" + s).distance_to(_pos("wrist" + s))
 	var to := target - a
-	var d := clampf(to.length(), absf(l1 - l2) + 0.01, l1 + l2 - 0.005)
+	var d := clampf(to.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.965)
 	var dir := to.normalized()
 	var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
 	var h := sqrt(maxf(l1 * l1 - x * x, 0.0))
@@ -528,10 +629,13 @@ func slam(spot: Vector3, hit: Callable) -> void:
 	var s := hand_side()
 	var local := to_local(spot)
 	local.y = 0.785
+	_lean_yaw = clampf(atan2(local.x, maxf(local.z, 0.25)) * 0.3, -0.2, 0.2)
+	_lean_to = 0.8
 	await _glide(local.lerp(_rest[s], 0.35) + Vector3(0, 0.2, 0), 0.22, mine)
 	await _glide(local, 0.11, mine, Tween.EASE_IN)
 	hit.call()
 	await get_tree().create_timer(0.1).timeout
+	_lean_to = 0.0
 	await _glide(_rest[s], 0.3, mine)
 
 ## Carries a tile in the fingers, sets it down and lets go a hair above the felt.
@@ -544,26 +648,87 @@ func place_tile(tile: Node3D, spot: Vector3, hit: Callable, yaw: float) -> void:
 	var above := spot + Vector3(0, 0.035, 0)
 	var m := a.lerp(above, 0.5) + Vector3(0, 0.2, 0)
 	var yaw0 := tile.rotation.y
+	var lp := to_local(spot)
+	_lean_yaw = clampf(atan2(lp.x, maxf(lp.z, 0.25)) * 0.35, -0.2, 0.2)
+	_lean_to = 1.0
 	var ok: bool = await _run(0.4, mine, func(k: float):
 		var q := (1.0 - k) * (1.0 - k) * a + 2.0 * (1.0 - k) * k * m + k * k * above
 		tile.global_position = q
-		tile.rotation.y = lerp_angle(yaw0, yaw, minf(1.0, k * 1.4))
-		tile.global_position += _hold_keep(tile.global_position, 0.03))
+		# held by one end: the tile points the way the fingers point, and turns to its final angle at the end
+		var carry := _finger_yaw(s, yaw)
+		var t0 := minf(1.0, k * 3.0)
+		var t1 := clampf((k - 0.65) / 0.35, 0.0, 1.0)
+		tile.rotation.y = lerp_angle(lerp_angle(yaw0, carry, t0), yaw, t1)
+		var along := Vector3(cos(tile.rotation.y), 0, -sin(tile.rotation.y)) * 0.03 * (1.0 - t1)
+		tile.global_position += _pinch_keep(tile.global_position - along, s)
+		look_at_world(tile.global_position, 0.35))
 	if not ok:
+		_lean_to = 0.0
+		_pinch_to[s] = 0.0
 		return
 	_grip_to["R"] = 0.0
 	_gon["R"] = false
+	_pinch_to[s] = 0.0
 	var tw := tile.create_tween()
 	tw.tween_property(tile, "global_position", spot, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	await tw.finished
 	hit.call()
-	await get_tree().create_timer(0.1).timeout
-	await _glide(_rest[s], 0.3, mine)
+	look_at_world(spot, 0.9)
+	await get_tree().create_timer(0.08).timeout
+	# let go and lift the hand away in a small arc, not a straight slide
+	await _glide(lp.lerp(_rest[s], 0.3) + Vector3(0, 0.05, 0), 0.14, mine)
+	_lean_to = 0.0
+	await _glide(_rest[s], 0.32, mine)
+
+## Yaw that lays a tile's long axis along the fingers (either end first: whichever is closer to `near`).
+func _finger_yaw(s: String, near: float) -> float:
+	var fg := _fg_setup(s)
+	if fg.is_empty():
+		return near
+	var wp := skel.get_bone_global_pose(_bone("wrist" + s)).origin
+	var kp := skel.get_bone_global_pose(fg.ids[2][0]).origin
+	var d: Vector3 = global_transform.basis * (_to_me().basis * (kp - wp))
+	if Vector2(d.x, d.z).length() < 0.001:
+		return near
+	var y := atan2(-d.z, d.x)
+	if absf(angle_difference(y, near)) > PI * 0.5:
+		y += PI
+	return y
+
+## Fingertip position (me-space) for finger f when the engine's clip deltas `deltas` are applied on top of the base finger pose.
+func _tip_pose(s: String, f: int, deltas: Dictionary) -> Vector3:
+	var fg: Dictionary = _fg[s]
+	var cur := skel.get_bone_global_pose(skel.get_bone_parent(fg.ids[f][0]))
+	for j in 3:
+		var id: int = fg.ids[f][j]
+		var q: Quaternion = fg.base[id]
+		var nm := skel.get_bone_name(id)
+		if deltas.has(nm):
+			q = q * (deltas[nm] as Quaternion)
+		cur = cur * Transform3D(Basis(q) * Basis.from_scale(skel.get_bone_pose_scale(id)), skel.get_bone_pose_position(id))
+	return _to_me() * (cur * (fg.tip[f] as Vector3))
+
+## Carry a tile in a pinch (thumb against index and middle finger, the pose comes from the engine clip dom_pinch_*).
+## The hand is placed so that the pinch point sits on `world`; returns how far the pinch point still is from it.
+func _pinch_keep(world: Vector3, s: String) -> Vector3:
+	var fg := _fg_setup(s)
+	if fg.is_empty():
+		return _hold_keep(world, 0.028, 0.42)
+	_pinch_to[s] = 1.0
+	_grip_to[s] = 1.0
+	var local := to_local(world)
+	var req: Vector3 = local - (_pinch_off[s] as Vector3)
+	_grab_at(req, 0.03, s)
+	var pd := {}
+	DomClips.sample("dom_pinch_" + s, 1.0, pd, maxf(_pinch_w[s], 0.6))
+	var mid := (_tip_pose(s, 0, pd) + _tip_pose(s, 1, pd)) * 0.5
+	_pinch_off[s] = (_pinch_off[s] as Vector3).lerp(mid - req, 0.5)
+	return global_transform.basis * (mid - local)
 
 ## Like hand_hold but does not cancel the move that is calling it.
-func _hold_keep(world: Vector3, radius: float) -> Vector3:
+func _hold_keep(world: Vector3, radius: float, min_curl := 0.0) -> Vector3:
 	_grip_to["R"] = 1.0
-	return global_transform.basis * _grab_at(to_local(world), radius, hand_side())
+	return global_transform.basis * _grab_at(to_local(world), radius, hand_side(), min_curl)
 
 ## Nerves: the free hand drums the table and rubs, for `seconds`.
 func fidget(seconds: float) -> void:
@@ -574,6 +739,7 @@ func fidget(seconds: float) -> void:
 	var s := off_side()
 	var base: Vector3 = _rest[s]
 	var t := 0.0
+	_fid_on = true
 	while t < seconds and mine == _action_l:
 		await get_tree().process_frame
 		t += get_process_delta_time()
@@ -583,6 +749,7 @@ func fidget(seconds: float) -> void:
 		_solve(base + (rub + Vector3(0, tap, 0)) * maxf(fade, 0.0), s)
 	if mine == _action_l:
 		_solve(base, s)
+		_fid_on = false
 
 ## Talking with the hand: lifts, makes two small beats, drops back.
 func gesture() -> void:
@@ -633,7 +800,9 @@ func _mend_clothes() -> void:
 	var tv: PackedVector3Array = shirt.mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX]
 	var shirt_mat := shirt.get_surface_override_material(1)
 	var trou_mat := shirt.get_surface_override_material(2)
-	# sleeve cuffs
+	# sleeves: cut them cleanly at one plane across the arm. The cut is done in the material (vertex alpha + scissor), so the
+	# hem is a straight line however the mesh edge was torn.
+	var cuts := []   # [origin, axis, t_cut] in skeleton space
 	for s in ["L", "R"]:
 		var ia := _bone("upperarm01" + s)
 		var ib := _bone("lowerarm01" + s)
@@ -645,41 +814,44 @@ func _mend_clothes() -> void:
 		ax /= len
 		var tmax := -1.0
 		for v in sv:
-			var p := to_skel * v
-			var r := p - a
+			var r := (to_skel * v) - a
 			var t := r.dot(ax)
 			if t > 0.03 and t < len * 1.05 and (r - ax * t).length() < 0.1:
 				tmax = maxf(tmax, t)
-		if tmax < 0.0:
-			continue
-		var rs := 0.0
-		var n := 0
-		for v in sv:
-			var r := (to_skel * v) - a
-			var t := r.dot(ax)
-			var lat := (r - ax * t).length()
-			if t > tmax - 0.04 and t <= tmax + 0.001 and lat < 0.1:
-				rs += lat
-				n += 1
-		var rad := clampf((rs / maxi(n, 1)) + 0.004, 0.03, 0.09)
-		var rest := skel.get_bone_global_rest(ia)
-		var cuff := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = rad
-		cm.bottom_radius = rad
-		cm.height = 0.1
-		cm.radial_segments = 20
-		cm.rings = 1
-		cuff.mesh = cm
-		cuff.material_override = shirt_mat
-		var local := rest.affine_inverse()
-		var up := (local.basis * ax).normalized()
-		var q := Quaternion(Vector3.UP, up)
-		cuff.transform = Transform3D(Basis(q), local * (a + ax * (tmax - 0.04)))
-		var att := BoneAttachment3D.new()
-		att.bone_name = skel.get_bone_name(ia)
-		skel.add_child(att)
-		att.add_child(cuff)
+		if tmax > 0.0:
+			cuts.append([a, ax, tmax - 0.012, tmax - 0.16])
+	if not cuts.is_empty() and shirt_mat is StandardMaterial3D:
+		var old := shirt.mesh as ArrayMesh
+		var nm := ArrayMesh.new()
+		for bsi in old.get_blend_shape_count():
+			nm.add_blend_shape(old.get_blend_shape_name(bsi))
+		nm.blend_shape_mode = old.blend_shape_mode
+		for i in old.get_surface_count():
+			var arr := old.surface_get_arrays(i)
+			if i == 1:
+				var vv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+				var cols := PackedColorArray()
+				cols.resize(vv.size())
+				for k in vv.size():
+					var al := 1.0
+					var pk := to_skel * vv[k]
+					for c in cuts:
+						var r: Vector3 = pk - (c[0] as Vector3)
+						var t: float = r.dot(c[1] as Vector3)
+						if t > (c[3] as float) and (r - (c[1] as Vector3) * t).length() < 0.12:
+							al = minf(al, clampf(0.5 + ((c[2] as float) - t) * 2.0, 0.0, 1.0))
+					cols[k] = Color(1, 1, 1, al)
+				arr[Mesh.ARRAY_COLOR] = cols
+			nm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, old.surface_get_blend_shape_arrays(i))
+			nm.surface_set_material(i, old.surface_get_material(i))
+		shirt.mesh = nm
+		var sm := (shirt_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		sm.vertex_color_use_as_albedo = true
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		sm.alpha_scissor_threshold = 0.5
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		shirt.set_surface_override_material(1, sm)
+		shirt_mat = sm
 	# waist band over the ragged hem
 	var top := -9.0
 	for v in tv:
@@ -702,7 +874,7 @@ func _mend_clothes() -> void:
 	var rm := CylinderMesh.new()
 	rm.top_radius = 0.5
 	rm.bottom_radius = 0.5
-	rm.height = 0.075
+	rm.height = 0.14
 	rm.radial_segments = 28
 	rm.rings = 1
 	ring.mesh = rm
@@ -710,7 +882,7 @@ func _mend_clothes() -> void:
 	var rx := (mx.x - mn.x) * 0.5 + 0.006
 	var rz := (mx.z - mn.z) * 0.5 + 0.006
 	var loc := rest2.affine_inverse()
-	ring.transform = Transform3D(loc.basis * Basis.from_scale(Vector3(rx * 2.0, 1.0, rz * 2.0)), loc * Vector3(centre.x, top - 0.01, centre.z))
+	ring.transform = Transform3D(loc.basis * Basis.from_scale(Vector3(rx * 2.0, 1.0, rz * 2.0)), loc * Vector3(centre.x, top + 0.02, centre.z))
 	var belt := MeshInstance3D.new()
 	var bm := CylinderMesh.new()
 	bm.top_radius = 0.5
@@ -1296,7 +1468,7 @@ func _tip_at(s: String, f: int, c: float) -> Vector3:
 	return _to_me() * (cur * (fg.tip[f] as Vector3))
 
 ## Put the palm against an object (a sphere), then curl each finger until its tip touches it.
-func _grab_at(centre: Vector3, radius: float, s: String) -> Vector3:
+func _grab_at(centre: Vector3, radius: float, s: String, min_curl := 0.0) -> Vector3:
 	var fg := _fg_setup(s)
 	if fg.is_empty():
 		_solve(_wrist_for(centre, s), s)
@@ -1331,7 +1503,7 @@ func _grab_at(centre: Vector3, radius: float, s: String) -> Vector3:
 				else:
 					hi = m
 			goal = minf(1.0, hi * 1.04)
-		_curl_goal[s][f] = goal
+		_curl_goal[s][f] = maxf(goal, min_curl * (0.6 if f == 0 else 1.0))
 	return miss
 
 func _update_grip(delta: float) -> void:
